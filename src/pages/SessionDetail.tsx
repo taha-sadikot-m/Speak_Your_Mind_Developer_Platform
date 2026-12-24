@@ -277,7 +277,7 @@ const SessionDetail: React.FC = () => {
         </motion.div>
       )}
 
-      {/* Analysis pending / failed — offer server-side run (no Celery required) */}
+      {/* Analysis pending / failed — offer a manual run */}
       {session.status === 'COMPLETED' &&
         (session.analysis_status === 'PENDING' || session.analysis_status === 'FAILED') && (
         <div
@@ -285,12 +285,14 @@ const SessionDetail: React.FC = () => {
           style={{ borderColor: 'rgba(245,158,11,0.25)' }}
         >
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-amber-200">
+            <p className="text-sm font-medium text-amber-800">
               {session.analysis_status === 'FAILED' ? 'AI analysis failed' : 'AI analysis not started yet'}
             </p>
             <p className="text-xs text-sym-muted mt-1 leading-relaxed">
-              This usually means the background worker was not running when the interview finished. You can run
-              analysis now from the portal (uses your server&apos;s Gemini key; may take 10–30 seconds).
+              {session.analysis_status === 'FAILED'
+                ? 'The AI service did not return a usable result after several attempts. The answers are saved, so you can run the analysis again. '
+                : 'Analysis starts automatically when an interview finishes. If this does not change in a few minutes, you can run it now. '}
+              It usually takes 10–30 seconds.
             </p>
             {analysisErr && <p className="text-xs text-red-700 mt-2">{analysisErr}</p>}
           </div>
@@ -326,7 +328,7 @@ const SessionDetail: React.FC = () => {
       {session.analysis_status === 'PROCESSING' && (
         <div className="glass-card rounded-xl px-5 py-3.5 mb-4 flex items-center gap-3" style={{ borderColor: 'rgba(59,130,246,0.2)' }}>
           <Loader2 size={14} className="animate-spin text-sym-navy flex-shrink-0" />
-          <p className="text-sm text-blue-300">AI analysis in progress — typically takes 15–30 seconds.</p>
+          <p className="text-sm text-sym-navy">AI analysis in progress — typically takes 15–30 seconds.</p>
         </div>
       )}
 

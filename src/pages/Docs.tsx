@@ -168,6 +168,7 @@ const SECTIONS = [
   { id: 'overview',      label: 'Overview' },
   { id: 'auth',          label: 'Authentication' },
   { id: 'create',        label: 'Create Session' },
+  { id: 'create-bulk',   label: 'Create in Bulk' },
   { id: 'status',        label: 'Get Status' },
   { id: 'analysis',      label: 'Get Analysis' },
   { id: 'run-analysis',  label: 'Run / Re-run Analysis' },
@@ -250,7 +251,7 @@ const Docs: React.FC = () => {
             style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}
           >
             Base URL:
-            <span style={{ color: 'var(--accent)' }}>https://api.speakyourmind.app</span>
+            <span style={{ color: 'var(--accent)' }}>https://api.symedu.in</span>
           </div>
         </div>
 
@@ -271,7 +272,7 @@ const Docs: React.FC = () => {
           </div>
           <div className="rounded-md px-4 py-3 text-[12px]" style={{ background: 'rgba(1,42,108,0.06)', border: '1px solid var(--accent-border)', color: 'var(--text-secondary)' }}>
             <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>Sandbox mode: </span>
-            Keys created in SANDBOX mode return mock sessions that don't consume quota — ideal for integration testing.
+            Keys created in SANDBOX mode return mock sessions for testing your integration. Their room links open a test page, not an interview. Use a live key to send real interviews.
           </div>
         </Section>
 
@@ -282,14 +283,14 @@ const Docs: React.FC = () => {
             Generate keys from the <a href="/api-keys" style={{ color: 'var(--accent)' }}>API Keys</a> page.
           </p>
           <CodeBlock code={{
-            curl: `curl -X POST https://api.speakyourmind.app/api/v1/developer/sessions/ \\
+            curl: `curl -X POST https://api.symedu.in/api/v1/developer/sessions/ \\
   -H "X-API-Key: sym_live_your_key_here" \\
   -H "Content-Type: application/json" \\
   -d '{"set_id": "...", "candidate_name": "Alice"}'`,
             python: `import requests
 
 response = requests.post(
-    "https://api.speakyourmind.app/api/v1/developer/sessions/",
+    "https://api.symedu.in/api/v1/developer/sessions/",
     headers={
         "X-API-Key": "sym_live_your_key_here",
         "Content-Type": "application/json"
@@ -297,7 +298,7 @@ response = requests.post(
     json={"set_id": "uuid", "candidate_name": "Alice"}
 )`,
             javascript: `const response = await fetch(
-  "https://api.speakyourmind.app/api/v1/developer/sessions/",
+  "https://api.symedu.in/api/v1/developer/sessions/",
   {
     method: "POST",
     headers: {
@@ -309,7 +310,7 @@ response = requests.post(
 );`,
             php: `<?php
 $res = $client->post(
-    "https://api.speakyourmind.app/api/v1/developer/sessions/",
+    "https://api.symedu.in/api/v1/developer/sessions/",
     [
         "headers" => ["X-API-Key" => "sym_live_your_key_here"],
         "json"    => ["set_id" => "uuid", "candidate_name" => "Alice"]
@@ -317,7 +318,7 @@ $res = $client->post(
 );`,
           }} />
           <div className="rounded-md px-4 py-3 text-[12px]" style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
-            <div><span style={{ color: 'var(--amber)' }}>sym_sandbox_…</span> · Sandbox key — no quota, mock responses</div>
+            <div><span style={{ color: 'var(--amber)' }}>sym_sandbox_…</span> · Sandbox key — mock responses, no real interviews</div>
             <div className="mt-1"><span style={{ color: 'var(--green)' }}>sym_live_…</span> · Live key — consumes quota, real AI analysis</div>
           </div>
         </Section>
@@ -346,7 +347,7 @@ $res = $client->post(
             </table>
           </div>
           <CodeBlock code={{
-            curl: `curl -X POST https://api.speakyourmind.app/api/v1/developer/sessions/ \\
+            curl: `curl -X POST https://api.symedu.in/api/v1/developer/sessions/ \\
   -H "X-API-Key: sym_live_your_key_here" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -360,7 +361,7 @@ $res = $client->post(
             python: `import requests
 
 response = requests.post(
-    "https://api.speakyourmind.app/api/v1/developer/sessions/",
+    "https://api.symedu.in/api/v1/developer/sessions/",
     headers={"X-API-Key": "sym_live_your_key_here"},
     json={
         "set_id": "3f4a1b2c-...",
@@ -375,7 +376,7 @@ data = response.json()
 room_url = data["data"]["room_url"]
 print(f"Send this to Alice: {room_url}")`,
             javascript: `const res = await fetch(
-  "https://api.speakyourmind.app/api/v1/developer/sessions/",
+  "https://api.symedu.in/api/v1/developer/sessions/",
   {
     method: "POST",
     headers: {
@@ -393,7 +394,7 @@ print(f"Send this to Alice: {room_url}")`,
 );
 const { data } = await res.json();
 console.log("Room URL:", data.room_url);`,
-            php: `$res = $client->post("https://api.speakyourmind.app/api/v1/developer/sessions/", [
+            php: `$res = $client->post("https://api.symedu.in/api/v1/developer/sessions/", [
     "headers" => ["X-API-Key" => "sym_live_your_key_here"],
     "json"    => [
         "set_id"             => "3f4a1b2c-...",
@@ -410,7 +411,7 @@ echo $data["room_url"];`,
             status: "success",
             data: {
               room_id: "e4a1f923-c2b4-4d91-a7f3-8b0e2d1c9a56",
-              room_url: "https://speakyourmind.app/interview-room/e4a1f923-...",
+              room_url: "https://www.symedu.in/interview-room/e4a1f923-...",
               candidate_name: "Alice Smith",
               set_name: "Frontend Engineer Interview",
               question_count: 5,
@@ -420,15 +421,104 @@ echo $data["room_url"];`,
           }} />
         </Section>
 
+        {/* === Bulk create === */}
+        <Section id="create-bulk" title="Create Sessions in Bulk">
+          <p className="text-[13px] leading-relaxed mb-4" style={{ color: 'var(--text-muted)' }}>
+            Use this when sending interviews to a group. One request creates up to 100 rooms and counts once towards
+            your per-minute limit. Each candidate counts towards your daily and monthly session limits.
+            Rooms come back in the same order as <code className="inline-code">candidates</code>. If any candidate is
+            invalid, nothing is created and the error shows which one to fix.
+          </p>
+          <div className="rounded-lg px-4 py-1 mb-5" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+            <EndpointRow method="POST" path="/api/v1/developer/sessions/bulk/" desc="Create interview rooms for up to 100 candidates" />
+          </div>
+          <CodeBlock code={{
+            curl: `curl -X POST https://api.symedu.in/api/v1/developer/sessions/bulk/ \\
+  -H "X-API-Key: sym_live_your_key_here" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "set_id": "3f4a1b2c-...",
+    "webhook_url": "https://your-app.com/hooks/sym",
+    "expiry_hours": 72,
+    "candidates": [
+      {"candidate_name": "Alice Smith", "candidate_email": "alice@company.com", "candidate_metadata": {"student_id": "101"}},
+      {"candidate_name": "Ravi Kumar", "candidate_email": "ravi@company.com", "candidate_metadata": {"student_id": "102"}}
+    ]
+  }'`,
+            python: `response = requests.post(
+    "https://api.symedu.in/api/v1/developer/sessions/bulk/",
+    headers={"X-API-Key": "sym_live_your_key_here"},
+    json={
+        "set_id": "3f4a1b2c-...",
+        "webhook_url": "https://your-app.com/hooks/sym",
+        "candidates": [
+            {
+                "candidate_name": s.name,
+                "candidate_email": s.email,
+                "candidate_metadata": {"student_id": s.id},
+            }
+            for s in students
+        ],
+    },
+    timeout=60,
+)
+response.raise_for_status()
+for room in response.json()["data"]:
+    print(room["candidate_metadata"]["student_id"], room["room_url"])`,
+            javascript: `const res = await fetch("https://api.symedu.in/api/v1/developer/sessions/bulk/", {
+  method: "POST",
+  headers: { "X-API-Key": "sym_live_your_key_here", "Content-Type": "application/json" },
+  body: JSON.stringify({
+    set_id: "3f4a1b2c-...",
+    webhook_url: "https://your-app.com/hooks/sym",
+    candidates: students.map(s => ({
+      candidate_name: s.name,
+      candidate_email: s.email,
+      candidate_metadata: { student_id: s.id }
+    }))
+  })
+});
+if (!res.ok) throw new Error(JSON.stringify(await res.json()));
+const { data: rooms } = await res.json();`,
+            php: `$res = $client->post("https://api.symedu.in/api/v1/developer/sessions/bulk/", [
+    "headers" => ["X-API-Key" => "sym_live_your_key_here"],
+    "json"    => [
+        "set_id"      => "3f4a1b2c-...",
+        "webhook_url" => "https://your-app.com/hooks/sym",
+        "candidates"  => array_map(fn($s) => [
+            "candidate_name"     => $s->name,
+            "candidate_email"    => $s->email,
+            "candidate_metadata" => ["student_id" => $s->id],
+        ], $students)
+    ]
+]);
+$rooms = json_decode($res->getBody(), true)["data"];`,
+          }} />
+          <JSONBlock label="201 Created" obj={{
+            status: "success",
+            count: 2,
+            data: [{
+              room_id: "e4a1f923-...",
+              room_url: "https://www.symedu.in/interview-room/e4a1f923-...",
+              candidate_name: "Alice Smith",
+              candidate_email: "alice@company.com",
+              candidate_metadata: { student_id: "101" },
+              question_count: 5,
+              expires_at: "2026-04-28T18:30:00Z",
+              status: "PENDING"
+            }]
+          }} />
+        </Section>
+
         {/* === Status === */}
         <Section id="status" title="Get Session Status">
           <div className="rounded-lg px-4 py-1 mb-5" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
             <EndpointRow method="GET" path="/api/v1/developer/sessions/{room_id}/" desc="Returns current status without full analysis" />
           </div>
           <CodeBlock code={{
-            curl:       `curl https://api.speakyourmind.app/api/v1/developer/sessions/{room_id}/ \\\n  -H "X-API-Key: sym_live_your_key_here"`,
-            python:     `r = requests.get(\n    f"https://api.speakyourmind.app/api/v1/developer/sessions/{room_id}/",\n    headers={"X-API-Key": "sym_live_your_key_here"}\n)\nprint(r.json()["data"]["status"])  # PENDING | IN_PROGRESS | COMPLETED | EXPIRED`,
-            javascript: `const { data } = await (await fetch(\n  \`https://api.speakyourmind.app/api/v1/developer/sessions/\${roomId}/\`,\n  { headers: { "X-API-Key": "sym_live_your_key_here" } }\n)).json();\nconsole.log(data.status);`,
+            curl:       `curl https://api.symedu.in/api/v1/developer/sessions/{room_id}/ \\\n  -H "X-API-Key: sym_live_your_key_here"`,
+            python:     `r = requests.get(\n    f"https://api.symedu.in/api/v1/developer/sessions/{room_id}/",\n    headers={"X-API-Key": "sym_live_your_key_here"}\n)\nprint(r.json()["data"]["status"])  # PENDING | IN_PROGRESS | COMPLETED | EXPIRED`,
+            javascript: `const { data } = await (await fetch(\n  \`https://api.symedu.in/api/v1/developer/sessions/\${roomId}/\`,\n  { headers: { "X-API-Key": "sym_live_your_key_here" } }\n)).json();\nconsole.log(data.status);`,
             php:        `$res = $client->get(".../{$roomId}/", ["headers" => ["X-API-Key" => "..."]]);\n$status = json_decode($res->getBody(), true)["data"]["status"];`,
           }} />
         </Section>
@@ -439,9 +529,9 @@ echo $data["room_url"];`,
             <EndpointRow method="GET" path="/api/v1/developer/sessions/{room_id}/analysis/" desc="Full Gemini AI analysis (available when analysis_status = DONE)" />
           </div>
           <CodeBlock code={{
-            curl:   `curl https://api.speakyourmind.app/api/v1/developer/sessions/{room_id}/analysis/ \\\n  -H "X-API-Key: sym_live_your_key_here"`,
-            python: `import time\n\nwhile True:\n    r = requests.get(\n        f"https://api.speakyourmind.app/api/v1/developer/sessions/{room_id}/analysis/",\n        headers={"X-API-Key": "sym_live_your_key_here"}\n    )\n    body = r.json()\n    if body["status"] == "success":\n        print("Score:", body["data"]["overall_score"])\n        break\n    time.sleep(5)  # poll every 5s`,
-            javascript: `const poll = async (roomId, key) => {\n  while (true) {\n    const res = await fetch(\n      \`https://api.speakyourmind.app/api/v1/developer/sessions/\${roomId}/analysis/\`,\n      { headers: { "X-API-Key": key } }\n    );\n    const body = await res.json();\n    if (body.status === "success") return body.data;\n    await new Promise(r => setTimeout(r, 5000));\n  }\n};`,
+            curl:   `curl https://api.symedu.in/api/v1/developer/sessions/{room_id}/analysis/ \\\n  -H "X-API-Key: sym_live_your_key_here"`,
+            python: `import time\n\nwhile True:\n    r = requests.get(\n        f"https://api.symedu.in/api/v1/developer/sessions/{room_id}/analysis/",\n        headers={"X-API-Key": "sym_live_your_key_here"}\n    )\n    body = r.json()\n    if body["status"] == "success":\n        print("Score:", body["data"]["overall_score"])\n        break\n    time.sleep(5)  # poll every 5s`,
+            javascript: `const poll = async (roomId, key) => {\n  while (true) {\n    const res = await fetch(\n      \`https://api.symedu.in/api/v1/developer/sessions/\${roomId}/analysis/\`,\n      { headers: { "X-API-Key": key } }\n    );\n    const body = await res.json();\n    if (body.status === "success") return body.data;\n    await new Promise(r => setTimeout(r, 5000));\n  }\n};`,
             php:    `// Prefer webhooks over polling in production\n$res = $client->get(".../analysis/", ["headers" => ["X-API-Key" => "..."]]);\n$analysis = json_decode($res->getBody(), true)["data"]["analysis"];`,
           }} />
           <JSONBlock label="200 OK" obj={{
@@ -482,9 +572,9 @@ echo $data["room_url"];`,
           </div>
           <CodeBlock code={{
             curl:
-              `# First run (or retry after failure):\ncurl -X POST "https://api.speakyourmind.app/api/v1/developer/sessions/{room_id}/run-analysis/" \\\n  -H "X-API-Key: sym_live_your_key_here" \\\n  -H "Content-Type: application/json" -d "{}"\n\n# Replace existing analysis:\ncurl -X POST "https://api.speakyourmind.app/api/v1/developer/sessions/{room_id}/run-analysis/?regenerate=true" \\\n  -H "X-API-Key: sym_live_your_key_here"`,
+              `# First run (or retry after failure):\ncurl -X POST "https://api.symedu.in/api/v1/developer/sessions/{room_id}/run-analysis/" \\\n  -H "X-API-Key: sym_live_your_key_here" \\\n  -H "Content-Type: application/json" -d "{}"\n\n# Replace existing analysis:\ncurl -X POST "https://api.symedu.in/api/v1/developer/sessions/{room_id}/run-analysis/?regenerate=true" \\\n  -H "X-API-Key: sym_live_your_key_here"`,
             python:
-              `requests.post(\n    f"https://api.speakyourmind.app/api/v1/developer/sessions/{room_id}/run-analysis/",\n    headers={"X-API-Key": "sym_live_your_key_here"},\n    json={"regenerate": True},  # omit or False for first run\n    timeout=120,\n).json()`,
+              `requests.post(\n    f"https://api.symedu.in/api/v1/developer/sessions/{room_id}/run-analysis/",\n    headers={"X-API-Key": "sym_live_your_key_here"},\n    json={"regenerate": True},  # omit or False for first run\n    timeout=120,\n).json()`,
             javascript:
               `await fetch(\`\${base}/sessions/\${roomId}/run-analysis/\`, {\n  method: "POST",\n  headers: { "X-API-Key": key, "Content-Type": "application/json" },\n  body: JSON.stringify({ regenerate: true }),\n});`,
           }} />
@@ -508,9 +598,9 @@ echo $data["room_url"];`,
           </div>
           <CodeBlock code={{
             curl:
-              '# Start batch\ncurl -X POST "https://api.speakyourmind.app/api/v1/developer/progress-reports/" \\n  -H "X-API-Key: sym_live_your_key_here" \\n  -H "Content-Type: application/json" \\n  -d \'{"session_room_ids":["uuid1","uuid2"]}\'\n\n# Poll\ncurl "https://api.speakyourmind.app/api/v1/developer/progress-reports/?batch_id=BATCH_UUID" \\n  -H "X-API-Key: sym_live_your_key_here"',
+              '# Start batch\ncurl -X POST "https://api.symedu.in/api/v1/developer/progress-reports/" \\n  -H "X-API-Key: sym_live_your_key_here" \\n  -H "Content-Type: application/json" \\n  -d \'{"session_room_ids":["uuid1","uuid2"]}\'\n\n# Poll\ncurl "https://api.symedu.in/api/v1/developer/progress-reports/?batch_id=BATCH_UUID" \\n  -H "X-API-Key: sym_live_your_key_here"',
             python:
-              'import requests\nr = requests.post(\n  "https://api.speakyourmind.app/api/v1/developer/progress-reports/",\n  headers={"X-API-Key": "...", "Content-Type": "application/json"},\n  json={"session_room_ids": ["uuid1", "uuid2"]},\n  timeout=180,\n)\nprint(r.status_code, r.json())',
+              'import requests\nr = requests.post(\n  "https://api.symedu.in/api/v1/developer/progress-reports/",\n  headers={"X-API-Key": "...", "Content-Type": "application/json"},\n  json={"session_room_ids": ["uuid1", "uuid2"]},\n  timeout=180,\n)\nprint(r.status_code, r.json())',
             javascript:
               'await fetch(base + "/api/v1/developer/progress-reports/", {\n  method: "POST",\n  headers: { "X-API-Key": key, "Content-Type": "application/json" },\n  body: JSON.stringify({ session_room_ids: [roomId1, roomId2] }),\n});',
           }} />
@@ -526,7 +616,7 @@ echo $data["room_url"];`,
             <EndpointRow method="GET" path="/api/v1/developer/sessions/{room_id}/transcript/" desc="Raw Q&A — available immediately after completion" />
           </div>
           <CodeBlock code={{
-            curl:       `curl https://api.speakyourmind.app/api/v1/developer/sessions/{room_id}/transcript/ \\\n  -H "X-API-Key: sym_live_your_key_here"`,
+            curl:       `curl https://api.symedu.in/api/v1/developer/sessions/{room_id}/transcript/ \\\n  -H "X-API-Key: sym_live_your_key_here"`,
             python:     `r = requests.get(".../transcript/", headers={"X-API-Key": "..."})\nfor a in r.json()["data"]["answers"]:\n    print(f"Q{a['question_index']+1}:", a["answer_text"])`,
             javascript: `const { data } = await (await fetch(\`.../transcript/\`, { headers: { "X-API-Key": "..." } })).json();\ndata.answers.forEach(a => console.log(\`Q\${a.question_index+1}:\`, a.answer_text));`,
             php:        `$answers = json_decode($client->get(".../transcript/", [...])->getBody(), true)["data"]["answers"];`,
@@ -588,8 +678,8 @@ echo $data["room_url"];`,
                   ['404', 'Not Found',        'Session or set not owned by you'],
                   ['409', 'Conflict',         'Session already completed or started'],
                   ['410', 'Gone',             'Room URL has expired'],
-                  ['429', 'Too Many Requests','Rate limit exceeded'],
-                  ['500', 'Server Error',     'AI pipeline error — contact support'],
+                  ['429', 'Too Many Requests','Rate limit exceeded — wait for the Retry-After seconds (per-minute limit)'],
+                  ['500', 'Server Error',     'Analysis failed — POST to /run-analysis/ to try again'],
                 ].map(([code, name, desc], i, arr) => (
                   <tr
                     key={code}
@@ -615,8 +705,9 @@ echo $data["room_url"];`,
             </table>
           </div>
           <p className="text-[12px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-            Rate limit headers are returned with every response. Per-day and per-month limits apply to{' '}
-            <code className="inline-code">POST /sessions/</code> only. Sandbox keys are exempt from rate limits.
+            Per-day and per-month limits count sessions created, with either{' '}
+            <code className="inline-code">POST /sessions/</code> or <code className="inline-code">POST /sessions/bulk/</code>,
+            and reset at midnight UTC. The same limits apply to sandbox keys.
           </p>
         </Section>
 
