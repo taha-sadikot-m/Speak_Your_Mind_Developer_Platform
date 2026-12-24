@@ -77,14 +77,13 @@ const QuestionSets: React.FC = () => {
         {actionError && <Note tone="bad">{actionError}</Note>}
         {creating && <SetForm title="New question set" start={{ name: '', description: '', logo_url: '', question_count_limit: 5 }} action="Create and add questions" onCancel={() => setCreating(false)}
           onSave={async (info) => { const res = await setApi.create({ ...info }); navigate(`/sets/${res.data.data.id}`); }} />}
-        {error ? <LoadError message={error} onRetry={load} /> : !sets ? <Skeleton heights={[212, 212]} /> : sets.length === 0 ? (!creating && (
+        {error ? <LoadError message={error} onRetry={load} /> : !sets ? <Skeleton heights={[184, 184]} /> : sets.length === 0 ? (!creating && (
           <div className="card"><Empty title="No question sets yet" action={<button type="button" className="btn" onClick={() => setCreating(true)}>Create your first set</button>}>Write the questions once, then use the set for as many candidates as you like.</Empty></div>
         )) : (
           <div className="sets">
             {sets.map((s) => (
               <article key={s.id} className="card set">
-                {!s.is_active && <p><span className="st">Turned off</span></p>}
-                <h2><Link to={`/sets/${s.id}`}>{s.name}</Link></h2>
+                <div className="set-t"><h2><Link to={`/sets/${s.id}`}>{s.name}</Link></h2>{!s.is_active && <span className="st">Turned off</span>}</div>
                 {s.description && <p className="fine">{s.description}</p>}
                 <footer>
                   <p><span><strong>{s.question_count}</strong> of {s.question_count_limit} questions</span>

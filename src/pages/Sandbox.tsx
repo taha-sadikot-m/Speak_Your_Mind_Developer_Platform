@@ -242,14 +242,14 @@ const GROUPS: [string, (e: Endpoint) => boolean][] = [
   ['Progress reports', (e) => e.auth === 'apikey' && e.path.includes('progress-report')],
   ['Portal, using your sign-in', (e) => e.auth === 'jwt'],
 ];
-const PARAMS: Record<string, { label: string; hint?: string; optional?: boolean }> = {
+const PARAMS: Record<string, { label: string; hint?: string; example?: string; optional?: boolean }> = {
   set_id: { label: 'Question set' },
   room_id: { label: 'Interview ID', hint: 'The room_id you got when creating the interview.' },
   report_id: { label: 'Report ID' },
   batch_id: { label: 'Batch ID', hint: 'The batch_id you got when creating the reports.' },
-  candidate_name: { label: 'Candidate’s name', hint: 'Leave empty to use Alice Smith.', optional: true },
-  candidate_email: { label: 'Candidate’s email', hint: 'Leave empty to use alice@example.com.', optional: true },
-  webhook_url: { label: 'Webhook address (optional)', hint: 'Where we should send the results.', optional: true },
+  candidate_name: { label: 'Candidate’s name', example: 'Alice Smith', optional: true },
+  candidate_email: { label: 'Candidate’s email', example: 'alice@example.com', optional: true },
+  webhook_url: { label: 'Webhook address (optional)', example: 'https://your-site.com/hooks/sym', optional: true },
   session_room_ids: { label: 'Interview IDs', hint: 'Up to 5 completed interviews, separated by commas.' },
 };
 let nextId = 0;
@@ -326,18 +326,18 @@ const Sandbox: React.FC = () => {
   };
 
   return (
-    <div className="page wide">
+    <div className="page">
       <PageHead label="Build" title="Sandbox">Send real requests to the API and see exactly what comes back, before you write any code.</PageHead>
       {loadError && <Note tone="bad" className="mb-4">{loadError}</Note>}
       <div className="bench">
-        <form className="card stack" onSubmit={send} noValidate>
+        <form className="card form" onSubmit={send} noValidate>
           <label className="fld"><span>Request</span>
             <select className="in" value={ep.id} onChange={(e) => choose(e.target.value)}>
               {GROUPS.map(([name, belongs]) => <optgroup key={name} label={name}>{ENDPOINTS.filter(belongs).map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}</optgroup>)}
             </select>
             <small>{ep.desc}.</small>
           </label>
-          <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'start' }}><span className={`meth ${ep.method}`}>{ep.method}</span><code style={{ fontSize: 14, overflowWrap: 'anywhere', color: 'var(--ink)' }}>{ep.path}</code></div>
+          <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'start' }}><span className={`meth ${ep.method}`}>{ep.method}</span><code style={{ fontSize: 13.5, lineHeight: '22px', overflowWrap: 'anywhere', color: 'var(--ink)' }}>{ep.path}</code></div>
 
           {ep.auth === 'apikey' ? (
             <div className="fld">
@@ -345,26 +345,26 @@ const Sandbox: React.FC = () => {
               <input id="sandbox-key" className="in mono" type="password" autoComplete="off" spellCheck={false} placeholder="Paste the whole key" value={key} onChange={(e) => { setKey(e.target.value); setSandboxKey(e.target.value); setProblem(''); }} />
               {known ? <small><strong>{known.label}</strong>, {known.mode === 'LIVE' ? 'a Live key' : 'a Sandbox key'}{!known.is_active && '. It’s turned off, so requests will be refused'}.</small>
                 : typed && keys ? <small>This doesn’t match any key on your account.</small>
-                : <small>We only show a key once, when you make it, so we can’t fill it in for you. It’s forgotten when you close this tab. <Link className="link" to="/api-keys">Create a key</Link></small>}
+                : <small>Forgotten when you close this tab. <Link className="link" to="/api-keys">Create a key</Link></small>}
             </div>
           ) : <Note>This request uses your sign-in, so it doesn’t need a key.</Note>}
           {live && <Note tone="gold">This is a Live key. Requests affect your real account.</Note>}
 
           {ep.params.map((p) => (
-            <label key={p} className="fld"><span>{PARAMS[p]?.label ?? p}</span>
+            <label key={p} className={`fld ${p.startsWith('candidate_') ? 'half' : ''}`}><span>{PARAMS[p]?.label ?? p}</span>
               {p === 'set_id' && sets.length > 0 ? (
                 <select className="in" value={values[p] || ''} onChange={(e) => setValues({ ...values, [p]: e.target.value })}>
                   <option value="">Choose a set</option>
                   {sets.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.question_count} questions)</option>)}
                 </select>
-              ) : <input className={`in ${p.endsWith('_id') || p.endsWith('_ids') ? 'mono' : ''}`} value={values[p] || ''} onChange={(e) => setValues({ ...values, [p]: e.target.value })} />}
+              ) : <input className={`in ${p.endsWith('_id') || p.endsWith('_ids') ? 'mono' : ''}`} value={values[p] || ''} placeholder={PARAMS[p]?.example} onChange={(e) => setValues({ ...values, [p]: e.target.value })} />}
               {PARAMS[p]?.hint && <small>{PARAMS[p].hint}</small>}
             </label>
           ))}
 
           {hasBody && (
             <div className="fld">
-              <div className="row" style={{ justifyContent: 'space-between' }}><label htmlFor="sandbox-body" style={{ font: '600 14.5px/1.35 var(--sans)', color: 'var(--ink)' }}>Request body</label>
+              <div className="row" style={{ justifyContent: 'space-between' }}><label htmlFor="sandbox-body" style={{ font: '600 14px/1.35 var(--sans)', color: 'var(--ink)' }}>Request body</label>
                 {ownBody !== null && <button type="button" className="quiet" onClick={() => setOwnBody(null)}>Undo my edits</button>}</div>
               <textarea id="sandbox-body" className="in mono" spellCheck={false} rows={Math.min(16, body.split('\n').length + 1)} value={body} onChange={(e) => { setOwnBody(e.target.value); setProblem(''); }} />
               {ownBody !== null && ep.params.length > 0 && <small>You’ve edited the body, so the fields above no longer change it.</small>}

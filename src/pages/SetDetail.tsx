@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { errorText, setApi } from '../services/api';
-import { CopyLine, Empty, Icon, LoadError, Note, PageHead, Skeleton, Spinner, plural, sentence, useAsk } from '../components/ui';
+import { CopyLine, Empty, Icon, LoadError, Meter, Note, PageHead, Skeleton, Spinner, plural, sentence, useAsk } from '../components/ui';
 import { SetForm, type SetInfo } from './QuestionSets';
 
 interface Question { key: number; text: string; question_type: string; time_limit_seconds: number }
@@ -93,20 +93,19 @@ const SetDetail: React.FC = () => {
   const full = questions.length >= set.question_count_limit;
 
   return (
-    <div className="page" style={{ maxWidth: 940 }}>
+    <div className="page">
       {back}
       <PageHead title={set.name} action={!editing && <>
-        <button type="button" className="btn line small" onClick={() => setEditing(true)}><Icon name="pencil-simple" /> Edit details</button>
-        <button type="button" className="quiet" onClick={toggle}><Icon name="power" />{set.is_active ? 'Turn off' : 'Turn on'}</button>
+        <button type="button" className="btn line" onClick={() => setEditing(true)}><Icon name="pencil-simple" /> Edit details</button>
+        <button type="button" className="btn line" onClick={toggle}><Icon name="power" />{set.is_active ? 'Turn off' : 'Turn on'}</button>
       </>}>{set.description || undefined}</PageHead>
       <div className="stack">
         {editing && <SetForm title="Edit details" action="Save details" onCancel={() => setEditing(false)}
           start={{ name: set.name, description: set.description, logo_url: set.logo_url || '', question_count_limit: set.question_count_limit }}
           onSave={async (info) => { const res = await setApi.update(id, { ...info }); setSet({ ...set, ...res.data.data, questions: set.questions }); setEditing(false); }} />}
         {!set.is_active && <Note tone="gold">This set is turned off, so it can’t be used for new interviews.</Note>}
-        <div className="fld"><span>Set ID</span><CopyLine text={set.id} what="set ID" /><small>Send this as <code className="ic-code">set_id</code> when you create an interview.</small></div>
-
-        <div className="card-h" style={{ margin: '14px 0 -4px' }}><h2>Questions</h2><p>{questions.length} of {set.question_count_limit}</p></div>
+        <div className="board">
+        <div className="stack">
         {questions.length === 0 && <div className="card"><Empty title="No questions yet" action={<button type="button" className="btn" onClick={add}><Icon name="plus" /> Add a question</button>}>Candidates are asked these in order, one at a time.</Empty></div>}
         {questions.length > 0 && (
           <ol className="qs">
@@ -135,6 +134,18 @@ const SetDetail: React.FC = () => {
           ? <p className="fine" style={{ textAlign: 'center' }}>This set is full. To add more, raise the number of questions in Edit details.</p>
           : <button type="button" className="addq" onClick={add}><Icon name="plus" /> Add a question</button>)}
         {error && <Note tone="bad">{error}</Note>}
+        </div>
+        <aside className="card flush">
+          <div className="card-h"><h2>This set</h2><span className={`st ${set.is_active ? 'good' : ''}`}>{set.is_active ? 'In use' : 'Turned off'}</span></div>
+          <div className="fill">
+            <dl className="quota"><div>
+              <dt>Questions<span>{questions.length} of {set.question_count_limit}</span></dt>
+              <dd><Meter value={set.question_count_limit > 0 ? (questions.length / set.question_count_limit) * 100 : 0} /></dd>
+            </div></dl>
+            <div className="fld"><span>Set ID</span><CopyLine text={set.id} what="set ID" /><small>Send this as <code className="ic-code">set_id</code> when you create an interview.</small></div>
+          </div>
+        </aside>
+        </div>
       </div>
       {(changed || saving || saved) && (
         <div className="savebar" role="status">

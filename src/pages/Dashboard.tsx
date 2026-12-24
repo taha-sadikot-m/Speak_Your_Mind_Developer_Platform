@@ -40,13 +40,13 @@ const Dashboard: React.FC = () => {
   useEffect(load, [load]);
 
   if (error) return <div className="page"><LoadError message={error} onRetry={load} /></div>;
-  if (!stats) return <div className="page"><Skeleton heights={[400, 120, 300]} /></div>;
+  if (!stats) return <div className="page"><Skeleton heights={[330, 92, 380]} /></div>;
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const today = new Date().toISOString().slice(0, 10); // the server counts days in UTC
   const madeToday = sessions.filter((s) => new Date(s.created_at).toISOString().startsWith(today)).length;
-  const recent = [...sessions].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 6);
+  const recent = [...sessions].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5);
   const steps = [
     { done: stats.total_question_sets > 0, title: 'Write a question set', text: 'The questions every candidate will be asked.', to: '/sets', link: 'Create a set' },
     { done: stats.api_keys_active > 0, title: 'Create an API key', text: 'Your server uses it to ask for interviews.', to: '/api-keys', link: 'Create a key' },
@@ -116,13 +116,14 @@ const Dashboard: React.FC = () => {
             </table>
           )}
         </section>
-        <section className="card">
-          <h2 style={{ marginBottom: 20 }}>Your limits</h2>
-          <dl className="quota">
+        <section className="card flush">
+          <div className="card-h"><h2>Your limits</h2></div>
+          <div className="fill"><dl className="quota">
             <Quota label="Interviews today" used={madeToday} limit={stats.limits.sessions_per_day} />
             <Quota label="Interviews this month" used={stats.sessions_this_month} limit={stats.limits.sessions_per_month} />
+            <div><dt style={{ margin: 0 }}>Questions in each set<span>up to {stats.limits.max_questions_per_set}</span></dt></div>
           </dl>
-          <p className="fine" style={{ marginTop: 20 }}>Each question set can hold up to {stats.limits.max_questions_per_set} questions. Limits reset at midnight UTC. Practice interviews from Sandbox keys count too, but aren’t shown here.</p>
+          <p className="fine">Limits reset at midnight UTC. Practice interviews from Sandbox keys count too, but aren’t shown here.</p></div>
         </section>
       </div>
     </div>

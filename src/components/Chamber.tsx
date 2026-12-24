@@ -36,8 +36,8 @@ const Chamber: React.FC<{ sessions: Seat[]; total: number }> = ({ sessions, tota
   const counts = PARTIES.map((party) => ({ party, n: sessions.filter((s) => s.status === party.status).length })).filter(({ n }) => n > 0);
 
   return (
-    <div className="rise">
-      <div className="seats" onMouseLeave={() => setOver(null)}>
+    <>
+      <div className="seats rise" onMouseLeave={() => setOver(null)}>
         <svg viewBox="0 0 560 290" role="img" aria-label={`${total} interviews: ${counts.map(({ party, n }) => `${n} ${statusLabel(party.status).toLowerCase()}`).join(', ') || 'none yet'}`}>
           {PLACES.map((place, i) => {
             const taken = seated[i];
@@ -56,7 +56,7 @@ const Chamber: React.FC<{ sessions: Seat[]; total: number }> = ({ sessions, tota
             );
           })}
         </svg>
-        <p className="seats-n"><b>{total}</b><span>{total === 1 ? 'interview' : 'interviews'}</span></p>
+        <p className="seats-n"><b>{total}</b><span>{total > SEATS ? `interviews, newest ${SEATS} shown` : total === 1 ? 'interview' : 'interviews'}</span></p>
         {over && (
           <div className="seat-tip" style={{ left: `clamp(100px, ${(over.x / 560) * 100}%, calc(100% - 100px))`, top: `${(over.y / 290) * 100}%` }}>
             <b>{over.seat.candidate_name}</b>
@@ -66,7 +66,7 @@ const Chamber: React.FC<{ sessions: Seat[]; total: number }> = ({ sessions, tota
         )}
       </div>
       {counts.length > 0 && (
-        <div className="seats-k">
+        <nav className="seats-k" aria-label="Interviews by status">
           {counts.map(({ party, n }) => (
             <Link key={party.status} to={`/sessions?status=${party.status}`}>
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -76,10 +76,9 @@ const Chamber: React.FC<{ sessions: Seat[]; total: number }> = ({ sessions, tota
               {statusLabel(party.status)} <b>{n}</b>
             </Link>
           ))}
-        </div>
+        </nav>
       )}
-      {total > SEATS && <p className="fine" style={{ textAlign: 'center', color: 'rgba(255,255,255,.75)' }}>Seats show your newest {SEATS}.</p>}
-    </div>
+    </>
   );
 };
 
