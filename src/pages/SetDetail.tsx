@@ -101,7 +101,7 @@ const SetDetail: React.FC = () => {
       </>}>{set.description || undefined}</PageHead>
       <div className="stack">
         {editing && <SetForm title="Edit details" action="Save details" onCancel={() => setEditing(false)}
-          start={{ name: set.name, description: set.description, logo_url: set.logo_url || '', question_count_limit: set.question_count_limit }}
+          start={{ name: set.name, description: set.description, logo_url: set.logo_url || '', question_count_limit: set.question_count_limit, max_leaves: set.max_leaves ?? 3 }}
           onSave={async (info) => { const res = await setApi.update(id, { ...info }); setSet({ ...set, ...res.data.data, questions: set.questions }); setEditing(false); }} />}
         {!set.is_active && <Note tone="gold">This set is turned off, so it can’t be used for new interviews.</Note>}
         <div className="board">

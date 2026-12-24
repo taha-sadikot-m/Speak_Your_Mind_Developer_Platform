@@ -26,6 +26,7 @@ const SECTIONS = [
   { id: 'create-bulk', label: 'Create in bulk' },
   { id: 'status', label: 'Get status' },
   { id: 'analysis', label: 'Get results' },
+  { id: 'conduct', label: 'Interview conduct' },
   { id: 'run-analysis', label: 'Analyse again' },
   { id: 'progress-reports', label: 'Progress reports' },
   { id: 'transcript', label: 'Get the transcript' },
@@ -352,9 +353,25 @@ $rooms = json_decode($res->getBody(), true)["data"];`,
                 competency_scores: { communication: 80, problem_solving: 82, domain_knowledge: 75, confidence: 82 },
                 skill_ladder: { level: "Emerging", score: 71, dimension_percentages: { clarity: 72, confidence: 82 } },
                 per_question: [{ question_index: 0, score: 8.2, feedback: "Clear and relevant.", better_answer: "…", focus_area: "problem_solving" }]
-              }
+              },
+              conduct: { level: "REVIEW", times_left_page: 1, seconds_away: 12, paste_attempts: 0, spoken_percent: 94, ended_by: "candidate", events: [{ kind: "left", question_index: 1, seconds: 12, at: "2026-01-15T10:32:00Z" }] }
             }
           }} />
+        </Section>
+
+        {/* === Conduct === */}
+        <Section id="conduct" title="Interview conduct">
+          <p>
+            The room notes when a candidate leaves the page, tries to copy or paste, reloads, or moves to another device. The analysis, status and
+            webhook responses carry this as <code className="ic-code">conduct</code>, with a <code className="ic-code">level</code> of{' '}
+            <code className="ic-code">CLEAR</code>, <code className="ic-code">REVIEW</code> or <code className="ic-code">HIGH</code>. It never changes the score,
+            and it is <code className="ic-code">null</code> for interviews held before this was added.
+          </p>
+          <p>
+            Set <code className="ic-code">max_leaves</code> on a question set to choose how many times a candidate can leave before the interview ends
+            (default 3, and 0 means never). <code className="ic-code">ended_by</code> is then <code className="ic-code">leaves</code>; it is{' '}
+            <code className="ic-code">abandoned</code> when the candidate never came back, and <code className="ic-code">candidate</code> otherwise.
+          </p>
         </Section>
 
         {/* === Run analysis (API key) === */}

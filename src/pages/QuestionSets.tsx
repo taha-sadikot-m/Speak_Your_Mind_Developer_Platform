@@ -4,7 +4,7 @@ import axios from 'axios';
 import { errorText, setApi } from '../services/api';
 import { Empty, Icon, LoadError, Meter, Note, PageHead, Skeleton, Spinner, useAsk } from '../components/ui';
 
-export interface SetInfo { name: string; description: string; logo_url: string; question_count_limit: number }
+export interface SetInfo { name: string; description: string; logo_url: string; question_count_limit: number; max_leaves: number }
 interface QuestionSet extends SetInfo { id: string; is_active: boolean; question_count: number; created_at: string }
 
 /** Used to create a set and to edit one. */
@@ -32,6 +32,11 @@ export const SetForm: React.FC<{ title: string; start: SetInfo; action: string; 
         <label className="fld"><span>Description (optional)</span><textarea className="in" rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Who this interview is for" /></label>
         <label className="fld half"><span>Most questions allowed</span><input className="in" type="number" min={1} required value={form.question_count_limit} onChange={(e) => setForm({ ...form, question_count_limit: +e.target.value })} /></label>
         <label className="fld half"><span>Logo web address (optional)</span><input className="in" type="url" value={form.logo_url} onChange={(e) => setForm({ ...form, logo_url: e.target.value })} placeholder="https://…/logo.png" /></label>
+        <label className="fld"><span>If a candidate leaves the interview page</span>
+          <select className="in" value={form.max_leaves} onChange={(e) => setForm({ ...form, max_leaves: +e.target.value })}>
+            {[...new Set([0, 1, 2, 3, 5, form.max_leaves])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n === 0 ? 'Record it, but let them carry on' : n === 1 ? 'End the interview the first time' : `End the interview the ${{ 2: 'second', 3: 'third', 5: 'fifth' }[n] ?? `${n}th`} time`}</option>)}
+          </select>
+          <small>Candidates are told this before they start. You’ll see every time they leave, whichever you choose.</small></label>
         <div className="row">
           <button type="submit" className="btn" disabled={saving}>{saving ? <><Spinner /> Saving…</> : action}</button>
           <button type="button" className="btn line" onClick={onCancel}>Cancel</button>
@@ -75,7 +80,7 @@ const QuestionSets: React.FC = () => {
       </PageHead>
       <div className="stack">
         {actionError && <Note tone="bad">{actionError}</Note>}
-        {creating && <SetForm title="New question set" start={{ name: '', description: '', logo_url: '', question_count_limit: 5 }} action="Create and add questions" onCancel={() => setCreating(false)}
+        {creating && <SetForm title="New question set" start={{ name: '', description: '', logo_url: '', question_count_limit: 5, max_leaves: 3 }} action="Create and add questions" onCancel={() => setCreating(false)}
           onSave={async (info) => { const res = await setApi.create({ ...info }); navigate(`/sets/${res.data.data.id}`); }} />}
         {error ? <LoadError message={error} onRetry={load} /> : !sets ? <Skeleton heights={[184, 184]} /> : sets.length === 0 ? (!creating && (
           <div className="card"><Empty title="No question sets yet" action={<button type="button" className="btn" onClick={() => setCreating(true)}>Create your first set</button>}>Write the questions once, then use the set for as many candidates as you like.</Empty></div>

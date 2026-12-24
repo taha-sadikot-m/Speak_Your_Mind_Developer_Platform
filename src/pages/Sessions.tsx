@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { errorText, sessionApi } from '../services/api';
-import { Empty, Icon, LoadError, PageHead, Skeleton, Status, dayTime, statusLabel } from '../components/ui';
+import { Empty, Icon, LoadError, PageHead, Skeleton, Status, dayTime, plural, statusLabel } from '../components/ui';
 
 interface Session {
   room_id: string; set_name: string; candidate_name: string; candidate_email: string; status: string;
-  overall_score: number | null; verdict: string | null; analysis_status: string; created_at: string;
+  overall_score: number | null; verdict: string | null; times_left_page?: number; analysis_status: string; created_at: string;
 }
 const STATUSES = ['COMPLETED', 'IN_PROGRESS', 'PENDING', 'EXPIRED', 'ABORTED'];
 const STEP = 50;
@@ -63,7 +63,7 @@ const Sessions: React.FC = () => {
                     <tr key={s.room_id} className="go" onClick={(e) => { if (!(e.target as Element).closest('a') && !window.getSelection()?.toString()) navigate(`/sessions/${s.room_id}`); }}>
                       <td><Link className="main" to={`/sessions/${s.room_id}`}>{s.candidate_name}</Link><small>{s.candidate_email}</small></td>
                       <td data-l="Question set">{s.set_name}</td>
-                      <td data-l="Status"><Status value={s.status} /></td>
+                      <td data-l="Status"><Status value={s.status} />{!!s.times_left_page && <small>Left the page {plural(s.times_left_page, 'time')}</small>}</td>
                       <td data-l="Score" className="num"><strong>{s.overall_score ?? '–'}</strong></td>
                       <td data-l="Verdict">
                         {s.verdict ? <Status value={s.verdict} />

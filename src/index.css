@@ -265,6 +265,11 @@
 .skills > div > p:first-child { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; color: var(--ink); margin-bottom: 7px; }
 .skills b { font: 600 1rem/1.5 var(--serif); white-space: nowrap; }
 .skills .fine { margin-top: 8px; }
+.noticed { margin-top: 16px; }
+.noticed summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.noticed ol { margin-top: 10px; }
+.noticed li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; padding: 7px 0; border-top: 1px solid var(--rule); font-size: 14.5px; }
+.noticed time { color: var(--muted); font-variant-numeric: tabular-nums; }
 .minutes { counter-reset: q; }
 .minutes li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px 12px; padding: 22px 24px; border-top: 1px solid var(--rule); }
 .minutes li:first-child { border-top: 0; }

@@ -6,14 +6,19 @@ import { CopyLine, Icon, LoadError, Meter, Note, PageHead, Skeleton, Spinner, St
 
 interface Answer {
   question_index: number; question_text: string; answer_text: string;
-  score: number | null; feedback: string | null; asked_at: string; answered_at: string | null;
+  score: number | null; feedback: string | null; asked_at: string; answered_at: string | null; ended_by?: string;
+}
+interface Conduct {
+  level: 'CLEAR' | 'REVIEW' | 'HIGH'; times_left_page: number; seconds_away: number; paste_attempts: number; copy_attempts: number;
+  fullscreen_exits: number; page_reloads: number; device_changes: number; spoken_percent: number | null; ended_by: string;
+  events: { kind: string; question_index: number; seconds: number | null; at: string }[];
 }
 interface Session {
   room_id: string; set_name: string; candidate_name: string; candidate_email: string;
   candidate_metadata: Record<string, unknown> | null; status: string; room_url: string;
   expires_at: string; started_at: string | null; completed_at: string | null;
   webhook_url: string | null; overall_score: number | null; verdict: string | null;
-  analysis_status: string; analysis: Record<string, any> | null; answers: Answer[]; created_at: string;
+  analysis_status: string; analysis: Record<string, any> | null; answers: Answer[]; created_at: string; conduct?: Conduct | null;
   progress_report_latest?: { report_id: string; batch_id: string; status: string; generated_at: string | null } | null;
 }
 const working = (status?: string) => status === 'PENDING' || status === 'PROCESSING';
@@ -62,6 +67,43 @@ const Analysis: React.FC<{ analysis: Record<string, any> }> = ({ analysis: a }) 
   );
 };
 
+const LEVEL = { CLEAR: ['good', 'Nothing unusual'], REVIEW: ['wait', 'Worth a look'], HIGH: ['bad', 'Needs your attention'] } as const;
+const NOTICED: Record<string, string> = {
+  left: 'Left the page', paste: 'Tried to paste', copy: 'Tried to copy', fullscreen_exit: 'Left full screen',
+  resumed: 'Reloaded or reopened the page', new_device: 'Moved to another device',
+};
+const HANDED_IN: Record<string, string> = {
+  time: 'Time ran out', passed: 'Chose not to answer after being asked for more', left: 'The interview ended during this question',
+};
+const howLong = (seconds: number) => (seconds < 60 ? plural(seconds, 'second') : minutes(seconds));
+
+/** What the interview room noticed. It is evidence for the reader, and never changes the score. */
+const ConductCard: React.FC<{ conduct: Conduct; over: boolean }> = ({ conduct: c, over }) => (
+  <section className="card flush">
+    <div className="card-h"><h2>Interview conduct</h2><span className={`st ${LEVEL[c.level][0]}`}>{LEVEL[c.level][1]}</span></div>
+    <div className="sect">
+      {c.ended_by === 'leaves' && <Note tone="bad" className="mb-4">The interview was ended because the candidate left the page too often.</Note>}
+      {c.ended_by === 'abandoned' && <Note className="mb-4">The candidate stopped partway and never came back. We scored what they had said.</Note>}
+      <dl className="facts">
+        <div><dt>Left the page</dt><dd>{c.times_left_page ? `${plural(c.times_left_page, 'time')}, ${howLong(c.seconds_away)} in all` : 'Never'}</dd></div>
+        <div><dt>Answered by voice</dt><dd>{c.spoken_percent === null ? '–' : `${c.spoken_percent}% of words, ${100 - c.spoken_percent}% typed`}</dd></div>
+        <div><dt>Tried to paste or copy</dt><dd>{c.paste_attempts + c.copy_attempts ? `${plural(c.paste_attempts + c.copy_attempts, 'time')} (blocked)` : 'Never'}</dd></div>
+        <div><dt>Changed device</dt><dd>{c.device_changes ? plural(c.device_changes, 'time') : 'Never'}</dd></div>
+      </dl>
+      {c.events.length > 0 && (
+        <details className="noticed">
+          <summary>{over ? 'See' : 'So far:'} {plural(c.events.length, 'event')}</summary>
+          <ol>{c.events.map((e, i) => (
+            <li key={i}><time dateTime={e.at}>{new Date(e.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>
+              <span>{NOTICED[e.kind] ?? sentence(e.kind)}{e.seconds !== null && ` for ${howLong(e.seconds)}`}, on question {e.question_index + 1}</span></li>
+          ))}</ol>
+        </details>
+      )}
+      <p className="fine" style={{ marginTop: 14 }}>This doesn’t change the score. A notification or a dropped connection can look like leaving, so talk to the candidate before you decide.</p>
+    </div>
+  </section>
+);
+
 const SessionDetail: React.FC = () => {
   const { roomId = '' } = useParams<{ roomId: string }>();
   const ask = useAsk();
@@ -99,6 +141,7 @@ const SessionDetail: React.FC = () => {
   const perQuestion: Record<number, any> = Object.fromEntries((Array.isArray(s.analysis?.per_question) ? s.analysis!.per_question : []).map((p: any) => [p?.question_index, p]));
   const took = s.started_at && s.completed_at ? (Date.parse(s.completed_at) - Date.parse(s.started_at)) / 1000 : null;
   const latest = s.progress_report_latest;
+  const conductCard = s.conduct && <ConductCard conduct={s.conduct} over={s.status === 'COMPLETED'} />;
   const open = (s.status === 'PENDING' || s.status === 'IN_PROGRESS') && Date.parse(s.expires_at) > Date.now();
 
   const analyse = async (again: boolean) => {
@@ -174,12 +217,15 @@ const SessionDetail: React.FC = () => {
         )}
         {analysisError && <Note tone="bad">{analysisError}</Note>}
 
+        {s.conduct?.level === 'HIGH' && conductCard}
         {analysis && (
           <section className="card flush">
             <div className="card-h"><h2>Results</h2><button type="button" className="quiet" disabled={busy === 'analysis'} onClick={() => analyse(true)}>{busy === 'analysis' ? <><Spinner /> Analysing…</> : <><Icon name="arrows-clockwise" /> Analyse again</>}</button></div>
             <Analysis analysis={analysis} />
           </section>
         )}
+
+        {s.conduct && s.conduct.level !== 'HIGH' && conductCard}
 
         {s.answers.length > 0 && (
           <section className="card flush">
@@ -193,6 +239,7 @@ const SessionDetail: React.FC = () => {
                     <div>
                       <p className="q">{a.question_text}</p>
                       {a.answer_text ? <p className="a">{a.answer_text}</p> : <p className="a none">No answer given</p>}
+                      {a.ended_by && HANDED_IN[a.ended_by] && <p className="fine" style={{ marginTop: 6 }}>{HANDED_IN[a.ended_by]}</p>}
                       {a.feedback && <p className="side"><b>Feedback: </b>{a.feedback}</p>}
                       {extra?.better_answer && <p className="side"><b>A stronger answer: </b>{extra.better_answer}</p>}
                       {extra?.focus_area && <p className="fine" style={{ marginTop: 10 }}>Tests {sentence(String(extra.focus_area)).toLowerCase()}</p>}
