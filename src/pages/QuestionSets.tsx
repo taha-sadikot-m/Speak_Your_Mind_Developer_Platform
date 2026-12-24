@@ -1,156 +1,101 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { Plus, Trash2, ChevronRight, FolderOpen } from 'lucide-react';
-import { setApi } from '../services/api';
-import Alert from '../components/Alert';
-import EmptyState from '../components/EmptyState';
-import StatusBadge from '../components/StatusBadge';
-import { DataRow, DataTable } from '../components/DataTable';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import { errorText, setApi } from '../services/api';
+import { Empty, Icon, LoadError, Meter, Note, PageHead, Skeleton, Spinner, useAsk } from '../components/ui';
 
-interface QuestionSet {
-  id: string; name: string; description: string;
-  logo_url: string; question_count_limit: number; is_active: boolean;
-  question_count: number; created_at: string;
-}
+export interface SetInfo { name: string; description: string; logo_url: string; question_count_limit: number }
+interface QuestionSet extends SetInfo { id: string; is_active: boolean; question_count: number; created_at: string }
+
+/** Used to create a set and to edit one. */
+export const SetForm: React.FC<{ title: string; start: SetInfo; action: string; onSave: (info: SetInfo) => Promise<void>; onCancel: () => void }> = ({ title, start, action, onSave, onCancel }) => {
+  const [form, setForm] = useState(start);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.name.trim()) { setError('Give the set a name.'); return; }
+    setError(''); setSaving(true);
+    try {
+      await onSave({ ...form, name: form.name.trim() });
+    } catch (err) {
+      setError(errorText(err));
+      setSaving(false);
+    }
+  };
+  return (
+    <form onSubmit={submit} className="card rise">
+      <h2 style={{ marginBottom: 18 }}>{title}</h2>
+      {error && <Note tone="bad" className="mb-4">{error}</Note>}
+      <div className="form">
+        <label className="fld"><span>Name</span><input autoFocus className="in" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="For example, Graduate trainee interview" /></label>
+        <label className="fld"><span>Description (optional)</span><textarea className="in" rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Who this interview is for" /></label>
+        <label className="fld half"><span>Most questions allowed</span><input className="in" type="number" min={1} required value={form.question_count_limit} onChange={(e) => setForm({ ...form, question_count_limit: +e.target.value })} /></label>
+        <label className="fld half"><span>Logo web address (optional)</span><input className="in" type="url" value={form.logo_url} onChange={(e) => setForm({ ...form, logo_url: e.target.value })} placeholder="https://…/logo.png" /></label>
+        <div className="row">
+          <button type="submit" className="btn" disabled={saving}>{saving ? <><Spinner /> Saving…</> : action}</button>
+          <button type="button" className="btn line" onClick={onCancel}>Cancel</button>
+        </div>
+      </div>
+    </form>
+  );
+};
 
 const QuestionSets: React.FC = () => {
   const navigate = useNavigate();
-  const [sets, setSets] = useState<QuestionSet[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showCreate, setShowCreate] = useState(false);
-  const [form, setForm] = useState({ name: '', description: '', logo_url: '', question_count_limit: 5 });
+  const ask = useAsk();
+  const [sets, setSets] = useState<QuestionSet[] | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
 
-  const fetchSets = () => {
-    setApi.list().then(res => setSets(res.data.data)).catch(console.error).finally(() => setLoading(false));
-  };
-  useEffect(() => { fetchSets(); }, []);
+  const load = useCallback(() => {
+    setError('');
+    return setApi.list().then((res) => setSets(res.data.data || [])).catch((err) => setError(errorText(err)));
+  }, []);
+  useEffect(() => { void load(); }, [load]);
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.name.trim()) { setError('Name is required.'); return; }
-    setError(''); setCreating(true);
+  const remove = async (s: QuestionSet) => {
+    if (!(await ask({ title: `Delete “${s.name}”?`, body: 'The set and its questions will be deleted. This can’t be undone.', action: 'Delete set', danger: true }))) return;
+    setActionError('');
     try {
-      const res = await setApi.create(form);
-      navigate(`/sets/${res.data.data.id}`);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to create set.');
-    } finally { setCreating(false); }
+      await setApi.delete(s.id);
+      await load();
+    } catch (err) {
+      const crashed = axios.isAxiosError(err) && err.response?.status === 500;
+      setActionError(crashed ? `“${s.name}” couldn’t be deleted. A set that has already been used for interviews has to stay. Open it and turn it off instead.` : errorText(err));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
-
-  const handleDelete = async (s: QuestionSet, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!confirm(`Delete "${s.name}"?`)) return;
-    try { await setApi.delete(s.id); fetchSets(); } catch {}
-  };
-
-  const f = (key: keyof typeof form) => ({
-    value: form[key] as string | number,
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      setForm(p => ({ ...p, [key]: key === 'question_count_limit' ? +e.target.value : e.target.value })),
-  });
 
   return (
     <div className="page">
-      <div className="page-header flex items-start justify-between gap-4">
-        <div>
-          <h1 className="page-title">Question Sets</h1>
-          <p className="page-desc">Define interview question sets. Each set maps to a <code className="icode">set_id</code> in the API.</p>
-        </div>
-        {!showCreate && (
-          <button onClick={() => setShowCreate(true)} className="btn-primary py-2.5 px-5 text-sm flex-shrink-0">
-            <Plus size={14} /> New Set
-          </button>
+      <PageHead label="Manage" title="Question sets" action={!creating && !!sets?.length && <button type="button" className="btn" onClick={() => setCreating(true)}><Icon name="plus" /> New set</button>}>
+        A set is the list of questions a candidate is asked. Choose one each time you create an interview.
+      </PageHead>
+      <div className="stack">
+        {actionError && <Note tone="bad">{actionError}</Note>}
+        {creating && <SetForm title="New question set" start={{ name: '', description: '', logo_url: '', question_count_limit: 5 }} action="Create and add questions" onCancel={() => setCreating(false)}
+          onSave={async (info) => { const res = await setApi.create({ ...info }); navigate(`/sets/${res.data.data.id}`); }} />}
+        {error ? <LoadError message={error} onRetry={load} /> : !sets ? <Skeleton heights={[212, 212]} /> : sets.length === 0 ? (!creating && (
+          <div className="card"><Empty title="No question sets yet" action={<button type="button" className="btn" onClick={() => setCreating(true)}>Create your first set</button>}>Write the questions once, then use the set for as many candidates as you like.</Empty></div>
+        )) : (
+          <div className="sets">
+            {sets.map((s) => (
+              <article key={s.id} className="card set">
+                {!s.is_active && <p><span className="st">Turned off</span></p>}
+                <h2><Link to={`/sets/${s.id}`}>{s.name}</Link></h2>
+                {s.description && <p className="fine">{s.description}</p>}
+                <footer>
+                  <p><span><strong>{s.question_count}</strong> of {s.question_count_limit} questions</span>
+                    <button type="button" className="quiet warn" aria-label={`Delete ${s.name}`} title="Delete" onClick={() => remove(s)}><Icon name="trash" /></button></p>
+                  <Meter value={s.question_count_limit > 0 ? (s.question_count / s.question_count_limit) * 100 : 0} />
+                </footer>
+              </article>
+            ))}
+          </div>
         )}
       </div>
-
-      {/* Create form */}
-      {showCreate && (
-        <motion.form
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          onSubmit={handleCreate}
-          className="glass-card rounded-xl p-6 mb-5"
-        >
-          <h3 className="text-sm font-bold text-sym-navy font-display mb-5">New Question Set</h3>
-          {error && <Alert className="mb-4">{error}</Alert>}
-          <div className="grid sm:grid-cols-2 gap-4 mb-4">
-            <div className="space-y-1.5">
-              <label className="label">Name <span className="text-red-700">*</span></label>
-              <input {...f('name')} type="text" placeholder="Frontend Engineer Interview" className="field" />
-            </div>
-            <div className="space-y-1.5">
-              <label className="label">Logo URL</label>
-              <input {...f('logo_url')} type="url" placeholder="https://…/logo.png" className="field" />
-            </div>
-            <div className="space-y-1.5">
-              <label className="label">Max questions</label>
-              <input {...f('question_count_limit')} type="number" min={1} className="field" />
-            </div>
-            <div className="sm:col-span-2 space-y-1.5">
-              <label className="label">Description</label>
-              <textarea {...f('description')} placeholder="Describe this interview set…" rows={2} className="field resize-none" />
-            </div>
-          </div>
-          <div className="flex gap-3">
-            <button type="submit" disabled={creating} className="btn-primary py-2.5 px-5 text-sm">
-              {creating ? 'Creating…' : 'Create & Add Questions'}
-            </button>
-            <button type="button" onClick={() => { setShowCreate(false); setError(''); }} className="btn-secondary py-2.5 px-5 text-sm">
-              Cancel
-            </button>
-          </div>
-        </motion.form>
-      )}
-
-      {loading ? (
-        <div className="space-y-2">{[1,2,3].map(i => <div key={i} className="skeleton h-16 rounded-xl" />)}</div>
-      ) : sets.length === 0 ? (
-        <EmptyState
-          icon={FolderOpen}
-          title="No question sets"
-          description="Create a set and add interview questions to start creating sessions."
-        />
-      ) : (
-        <DataTable columns="2fr 140px 80px 56px" headers={['Name', 'Questions', 'Status', '']} minWidth={560}>
-          {sets.map((s, i) => (
-            <motion.div key={s.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.04 }}>
-              <DataRow
-                columns="2fr 140px 80px 56px"
-                onClick={() => navigate(`/sets/${s.id}`)}
-                style={{ opacity: s.is_active ? 1 : 0.5 }}
-              >
-                <div className="min-w-0 pr-3">
-                  <p className="text-sm font-semibold text-sym-navy truncate">{s.name}</p>
-                </div>
-                <div>
-                  <div className="flex items-baseline gap-1 mb-2">
-                    <span className="text-sm font-bold text-sym-navy tabular-nums">{s.question_count}</span>
-                    <span className="text-xs text-sym-muted">/ {s.question_count_limit}</span>
-                  </div>
-                  <div className="h-1 w-16 rounded-full bg-gray-100">
-                    <div
-                      className="h-full rounded-full bg-sym-navy transition-all"
-                      style={{ width: `${s.question_count_limit > 0 ? (s.question_count / s.question_count_limit) * 100 : 0}%` }}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <StatusBadge status={s.is_active ? 'ACTIVE' : 'EXPIRED'}>
-                    {s.is_active ? 'Active' : 'Inactive'}
-                  </StatusBadge>
-                </div>
-                <div className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
-                  <button onClick={e => handleDelete(s, e)} className="btn-danger py-1 px-2"><Trash2 size={12} /></button>
-                  <ChevronRight size={13} className="text-gray-300" />
-                </div>
-              </DataRow>
-            </motion.div>
-          ))}
-        </DataTable>
-      )}
     </div>
   );
 };

@@ -3,8 +3,8 @@
  */
 import axios from 'axios';
 
-const BASE_URL = import.meta.env.VITE_API_URL ||
-  (import.meta.env.PROD ? 'https://api.speakyourmind.app' : 'http://127.0.0.1:8000');
+export const BASE_URL = import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD ? 'https://api.symedu.in' : 'http://127.0.0.1:8000');
 
 // ── Portal API (JWT auth) ─────────────────────────────────────────────────────
 export const portalApi = axios.create({
@@ -22,15 +22,42 @@ portalApi.interceptors.request.use((config) => {
 portalApi.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
+    // A wrong password is also a 401; the sign-in page shows that itself.
+    if (err.response?.status === 401 && !err.config?.url?.startsWith('/auth/login/')) {
       localStorage.removeItem('dev_access_token');
       localStorage.removeItem('dev_refresh_token');
       localStorage.removeItem('dev_user');
-      window.location.href = '/login';
+      sessionStorage.setItem('dev_return_to', window.location.pathname + window.location.search);
+      window.location.href = '/login?ended=1';
     }
     return Promise.reject(err);
   }
 );
+
+/** What went wrong, in words, from any response shape the server uses. */
+export function errorText(err: unknown, fallback = 'Something went wrong. Please try again.'): string {
+  if (!axios.isAxiosError(err)) return fallback;
+  if (!err.response) {
+    return err.code === 'ECONNABORTED'
+      ? 'The server took too long to answer. Please try again in a minute.'
+      : 'We couldn’t reach the server. Check your internet connection and try again in a minute.';
+  }
+  if (err.response.status === 404) return fallback;
+  const data = err.response.data;
+  const first = (value: unknown): string | null => {
+    if (typeof value === 'string') return value;
+    if (Array.isArray(value)) return value.map(first).find(Boolean) ?? null;
+    if (value && typeof value === 'object') {
+      for (const [key, inner] of Object.entries(value)) {
+        const text = first(inner);
+        if (text) return ['non_field_errors', 'detail'].includes(key) || /^\d+$/.test(key) ? text : `${key.replace(/_/g, ' ')}: ${text}`;
+      }
+    }
+    return null;
+  };
+  if (data && typeof data === 'object') return data.message || data.detail || first(data.errors) || fallback;
+  return fallback;
+}
 
 // ── Auth helpers ──────────────────────────────────────────────────────────────
 export const authApi = {

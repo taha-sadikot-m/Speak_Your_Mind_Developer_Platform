@@ -1,191 +1,130 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { ArrowRight, FolderOpen, Key, PlaySquare, BookOpen, FlaskConical, CheckCircle, TrendingUp } from 'lucide-react';
-import { dashboardApi } from '../services/api';
+import { dashboardApi, errorText, sessionApi } from '../services/api';
 import { getUser } from '../services/auth';
-import Alert from '../components/Alert';
+import Chamber, { type Seat } from '../components/Chamber';
+import { Empty, Icon, LoadError, Meter, plural, Skeleton, Status, dayTime, useTitle } from '../components/ui';
 
 interface Stats {
-  total_sessions: number;
-  completed_sessions: number;
-  in_progress_sessions: number;
-  sessions_this_month: number;
-  average_score: number | null;
-  total_question_sets: number;
-  active_question_sets: number;
-  api_keys_active: number;
+  total_sessions: number; completed_sessions: number; in_progress_sessions: number; sessions_this_month: number;
+  average_score: number | null; total_question_sets: number; active_question_sets: number; api_keys_active: number;
   limits: { max_questions_per_set: number; sessions_per_day: number; sessions_per_month: number };
 }
 
-const KPI: React.FC<{ label: string; value: string | number; note: string; accent?: boolean }> = ({
-  label, value, note, accent
-}) => (
-  <div className="glass-card rounded-xl p-6 flex flex-col justify-between" style={{ minHeight: 140 }}>
-    <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-gray-400 mb-4">{label}</p>
-    <div>
-      <p
-        className={`font-display font-bold leading-none tabular-nums mb-2 ${accent ? 'text-sym-gold-dark' : 'text-sym-navy'}`}
-        style={{ fontSize: 40, letterSpacing: '-0.03em' }}
-      >
-        {value}
-      </p>
-      <p className="text-xs text-sym-muted">{note}</p>
-    </div>
-  </div>
-);
-
-const QuotaBar: React.FC<{ label: string; used: number; limit: number }> = ({ label, used, limit }) => {
-  const pct = limit > 0 ? Math.min((used / limit) * 100, 100) : 0;
-  const color = pct >= 90 ? '#b91c1c' : pct >= 70 ? '#92400e' : '#012a6c';
+const Quota: React.FC<{ label: string; used: number; limit: number }> = ({ label, used, limit }) => {
+  const share = limit > 0 ? (used / limit) * 100 : 0;
   return (
-    <div className="mb-5">
-      <div className="flex items-baseline justify-between mb-2">
-        <span className="text-sm text-gray-700">{label}</span>
-        <span className="text-xs font-mono text-sym-muted tabular-nums">{used} / {limit}</span>
-      </div>
-      <div className="h-1.5 rounded-full bg-gray-100">
-        <div
-          className="h-full rounded-full transition-all duration-700"
-          style={{ width: `${pct}%`, background: `linear-gradient(to right, ${color}, ${color}cc)` }}
-        />
-      </div>
+    <div>
+      <dt>{label}<span>{used} of {limit}</span></dt>
+      <dd>
+        <Meter value={share} tone={share >= 90 ? 'bad' : share >= 70 ? 'warn' : ''} />
+        {share >= 90 && <p className="fine" style={{ marginTop: 7 }}>{share >= 100 ? 'Limit reached. New interviews will be refused until it resets.' : 'Nearly at your limit.'}</p>}
+      </dd>
     </div>
   );
 };
 
-const QuickAction: React.FC<{ to: string; icon: React.ElementType; label: string; desc: string }> = ({
-  to, icon: Icon, label, desc
-}) => (
-  <Link
-    to={to}
-    className="flex items-center gap-3 py-3 px-1 border-b border-gray-100 group transition-all last:border-0"
-  >
-    <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-sym-navy-tint border border-sym-navy/10 group-hover:bg-sym-navy group-hover:border-sym-navy transition-all">
-      <Icon size={14} className="text-sym-navy group-hover:text-sym-gold transition-colors" />
-    </div>
-    <div className="flex-1 min-w-0">
-      <p className="text-sm font-medium text-sym-navy">{label}</p>
-      <p className="text-xs text-sym-muted">{desc}</p>
-    </div>
-    <ArrowRight size={13} className="text-gray-300 group-hover:text-sym-navy group-hover:translate-x-0.5 transition-all" />
-  </Link>
-);
-
 const Dashboard: React.FC = () => {
+  useTitle('Dashboard');
   const [stats, setStats] = useState<Stats | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [sessions, setSessions] = useState<Seat[]>([]);
+  const [error, setError] = useState('');
   const user = getUser();
 
-  useEffect(() => {
-    dashboardApi.stats()
-      .then(res => setStats(res.data.data))
-      .catch(console.error)
-      .finally(() => setLoading(false));
+  const load = useCallback(() => {
+    setError('');
+    Promise.all([dashboardApi.stats(), sessionApi.list()])
+      .then(([s, list]) => { setStats(s.data.data); setSessions(list.data.data || []); })
+      .catch((err) => setError(errorText(err)));
   }, []);
+  useEffect(load, [load]);
 
-  const h = new Date().getHours();
-  const greeting = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-  const firstName = user?.full_name?.split(' ')[0] ?? 'Developer';
+  if (error) return <div className="page"><LoadError message={error} onRetry={load} /></div>;
+  if (!stats) return <div className="page"><Skeleton heights={[400, 120, 300]} /></div>;
+
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const today = new Date().toISOString().slice(0, 10); // the server counts days in UTC
+  const madeToday = sessions.filter((s) => new Date(s.created_at).toISOString().startsWith(today)).length;
+  const recent = [...sessions].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 6);
+  const steps = [
+    { done: stats.total_question_sets > 0, title: 'Write a question set', text: 'The questions every candidate will be asked.', to: '/sets', link: 'Create a set' },
+    { done: stats.api_keys_active > 0, title: 'Create an API key', text: 'Your server uses it to ask for interviews.', to: '/api-keys', link: 'Create a key' },
+    { done: stats.total_sessions > 0, title: 'Send an interview', text: 'One request returns a link to give your candidate.', to: '/sandbox', link: 'Try it in the Sandbox' },
+  ];
+  const first = steps.find((step) => !step.done);
 
   return (
-    <div className="page">
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="mb-8"
-      >
-        <div className="flex items-center gap-2 mb-2">
-          <span className="h-2 w-2 rounded-full bg-sym-gold" />
-          <span className="text-xs text-sym-muted font-medium">{greeting}</span>
-        </div>
-        <h1 className="text-3xl font-display font-bold text-sym-navy" style={{ letterSpacing: '-0.025em' }}>
-          {firstName}
-        </h1>
-        <p className="text-sym-muted text-sm mt-1">{user?.organization_name} · Developer Account</p>
-      </motion.div>
-
-      {loading ? (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {[1,2,3,4].map(i => <div key={i} className="skeleton h-36 rounded-2xl" />)}
-          </div>
-          <div className="grid lg:grid-cols-2 gap-4">
-            {[1,2].map(i => <div key={i} className="skeleton h-48 rounded-2xl" />)}
+    <div className="page stack">
+      <section className="hall chamber">
+        <div className="hall-t">
+          {user?.organization_name && <p className="lab">{user.organization_name}</p>}
+          <h1 style={{ marginTop: 10 }}>{greeting}, <em>{user?.full_name?.split(' ')[0] || 'developer'}</em></h1>
+          <p>
+            {stats.in_progress_sessions > 0
+              ? `${plural(stats.in_progress_sessions, 'candidate')} ${stats.in_progress_sessions === 1 ? 'is' : 'are'} being interviewed right now.`
+              : stats.total_sessions > 0 ? 'No one is being interviewed right now.' : 'Your first interview will take its seat here.'}
+          </p>
+          <div className="row">
+            <Link className="btn" to={first ? first.to : '/sessions'}>{first ? first.link : 'See interviews'} <Icon name="arrow-right" /></Link>
+            {first?.to !== '/sandbox' && <Link className="btn line" to="/sandbox">Open Sandbox</Link>}
           </div>
         </div>
-      ) : stats ? (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}>
-          {/* KPI row */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-            <KPI label="Total Sessions" value={stats.total_sessions} note="all time" />
-            <KPI
-              label="Completed"
-              value={stats.completed_sessions}
-              note={`${stats.total_sessions > 0 ? Math.round((stats.completed_sessions / stats.total_sessions) * 100) : 0}% rate`}
-            />
-            <KPI
-              label="Avg Score"
-              value={stats.average_score ?? '—'}
-              note="out of 100"
-              accent={stats.average_score !== null && stats.average_score >= 70}
-            />
-            <KPI label="Active Keys" value={stats.api_keys_active} note={`${stats.active_question_sets} sets`} />
-          </div>
+        <Chamber sessions={sessions} total={stats.total_sessions} />
+      </section>
 
-          {/* Second row */}
-          <div className="grid lg:grid-cols-2 gap-4">
-            {/* Quota */}
-            <div className="glass-card rounded-xl p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-sm font-bold text-sym-navy font-display">API Quota</h2>
-                <div className="flex items-center gap-1.5">
-                  <CheckCircle size={11} className="text-emerald-700" />
-                  <span className="text-[11px] text-sym-muted">Operational</span>
-                </div>
-              </div>
-              <QuotaBar label="Sessions today" used={0} limit={stats.limits.sessions_per_day} />
-              <QuotaBar label="Sessions this month" used={stats.sessions_this_month} limit={stats.limits.sessions_per_month} />
-              <div className="flex items-center justify-between pt-3 border-t border-gray-200">
-                <span className="text-sm text-gray-700">Max questions / set</span>
-                <span className="text-sm font-bold text-sym-navy tabular-nums">{stats.limits.max_questions_per_set}</span>
-              </div>
-            </div>
-
-            <div className="glass-card rounded-xl p-6">
-              <h2 className="text-sm font-bold text-sym-navy font-display mb-4">Quick Actions</h2>
-              <QuickAction to="/sets"     icon={FolderOpen}   label="Question Sets"  desc="Create and manage interview sets" />
-              <QuickAction to="/api-keys" icon={Key}          label="API Keys"       desc="Manage credentials" />
-              <QuickAction to="/sessions" icon={PlaySquare}   label="Sessions"       desc="Browse interview history" />
-              <QuickAction to="/progress-reports" icon={TrendingUp} label="Progress reports" desc="Batch timing & trajectory narratives" />
-              <QuickAction to="/docs"     icon={BookOpen}     label="API Reference"  desc="Endpoint documentation" />
-              <QuickAction to="/sandbox"  icon={FlaskConical} label="Sandbox"        desc="Test live API requests" />
-            </div>
-          </div>
-
-          {/* Active sessions banner */}
-          {stats.in_progress_sessions > 0 && (
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="mt-4"
-            >
-              <Alert tone="info" className="justify-between">
-                <div className="flex items-center justify-between gap-4 w-full">
-                  <p>
-                    <strong>{stats.in_progress_sessions}</strong> session{stats.in_progress_sessions !== 1 ? 's' : ''} currently in progress
-                  </p>
-                  <Link to="/sessions" className="text-xs font-semibold text-sym-navy flex items-center gap-1">
-                    View <ArrowRight size={11} />
-                  </Link>
-                </div>
-              </Alert>
-            </motion.div>
-          )}
-        </motion.div>
-      ) : (
-        <Alert>Failed to load dashboard data.</Alert>
+      {first && (
+        <section className="card">
+          <h2 style={{ marginBottom: 18 }}>Get set up</h2>
+          <ol className="steps">
+            {steps.map((step) => (
+              <li key={step.title} className={step.done ? 'done' : ''}>
+                <b>{step.title}{step.done && <span className="sr-only"> (done)</span>}</b>
+                <p>{step.text}</p>
+                {!step.done && <Link className="link" to={step.to}>{step.link}</Link>}
+              </li>
+            ))}
+          </ol>
+        </section>
       )}
+
+      <div className="sum">
+        <div className="card"><p className="big">{stats.completed_sessions}</p><p>completed{stats.total_sessions > 0 && `, ${Math.round((stats.completed_sessions / stats.total_sessions) * 100)}% of all`}</p></div>
+        <div className="card"><p className="big">{stats.average_score ?? '–'}</p><p>{stats.average_score === null ? 'no scores yet' : 'average score out of 100'}</p></div>
+        <div className="card"><p className="big">{stats.active_question_sets}</p><p>{stats.active_question_sets === 1 ? 'question set' : 'question sets'} in use</p></div>
+        <div className="card"><p className="big">{stats.api_keys_active}</p><p>active {stats.api_keys_active === 1 ? 'API key' : 'API keys'}</p></div>
+      </div>
+
+      <div className="board">
+        <section className="card flush">
+          <div className="card-h"><h2>Latest interviews</h2>{recent.length > 0 && <Link className="link" to="/sessions">See all</Link>}</div>
+          {recent.length === 0 ? (
+            <Empty title="No interviews yet">When you create one through the API, it appears here with its score.</Empty>
+          ) : (
+            <table className="tbl stackable">
+              <thead><tr><th>Candidate</th><th>Status</th><th className="num">Score</th><th>Created</th></tr></thead>
+              <tbody>
+                {recent.map((s) => (
+                  <tr key={s.room_id}>
+                    <td><Link className="main" to={`/sessions/${s.room_id}`}>{s.candidate_name}</Link><small>{s.set_name}</small></td>
+                    <td data-l="Status"><Status value={s.status} /></td>
+                    <td data-l="Score" className="num"><strong>{s.overall_score ?? '–'}</strong></td>
+                    <td data-l="Created">{dayTime(s.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+        <section className="card">
+          <h2 style={{ marginBottom: 20 }}>Your limits</h2>
+          <dl className="quota">
+            <Quota label="Interviews today" used={madeToday} limit={stats.limits.sessions_per_day} />
+            <Quota label="Interviews this month" used={stats.sessions_this_month} limit={stats.limits.sessions_per_month} />
+          </dl>
+          <p className="fine" style={{ marginTop: 20 }}>Each question set can hold up to {stats.limits.max_questions_per_set} questions. Limits reset at midnight UTC. Practice interviews from Sandbox keys count too, but aren’t shown here.</p>
+        </section>
+      </div>
     </div>
   );
 };

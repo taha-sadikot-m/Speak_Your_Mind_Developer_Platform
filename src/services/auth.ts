@@ -1,3 +1,5 @@
+import { setSandboxKey } from './sandboxKey';
+
 export interface DevUser {
   full_name: string;
   organization_name: string;
@@ -13,6 +15,7 @@ export const getUser = (): DevUser | null => {
 export const isLoggedIn = (): boolean => !!localStorage.getItem('dev_access_token');
 
 export const logout = () => {
+  setSandboxKey('');
   localStorage.removeItem('dev_access_token');
   localStorage.removeItem('dev_refresh_token');
   localStorage.removeItem('dev_user');

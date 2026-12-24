@@ -1,6 +1,7 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { isLoggedIn } from './services/auth';
+import { AskProvider } from './components/ui';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
@@ -13,27 +14,34 @@ import ProgressReports from './pages/ProgressReports';
 import Docs from './pages/Docs';
 import Sandbox from './pages/Sandbox';
 
-const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  if (!isLoggedIn()) return <Navigate to="/login" replace />;
-  return <Layout>{children}</Layout>;
+const SignedIn: React.FC = () => {
+  const { pathname, search } = useLocation();
+  if (!isLoggedIn()) {
+    if (pathname !== '/dashboard') sessionStorage.setItem('dev_return_to', pathname + search);
+    return <Navigate to="/login" replace />;
+  }
+  return <Layout><Outlet /></Layout>;
 };
 
 const App: React.FC = () => (
   <BrowserRouter>
-    <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
-      <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-      <Route path="/sets" element={<ProtectedRoute><QuestionSets /></ProtectedRoute>} />
-      <Route path="/sets/:id" element={<ProtectedRoute><SetDetail /></ProtectedRoute>} />
-      <Route path="/api-keys" element={<ProtectedRoute><APIKeys /></ProtectedRoute>} />
-      <Route path="/sessions" element={<ProtectedRoute><Sessions /></ProtectedRoute>} />
-      <Route path="/sessions/:roomId" element={<ProtectedRoute><SessionDetail /></ProtectedRoute>} />
-      <Route path="/progress-reports" element={<ProtectedRoute><ProgressReports /></ProtectedRoute>} />
-      <Route path="/docs" element={<ProtectedRoute><Docs /></ProtectedRoute>} />
-      <Route path="/sandbox" element={<ProtectedRoute><Sandbox /></ProtectedRoute>} />
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
-    </Routes>
+    <AskProvider>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route element={<SignedIn />}>
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/sets" element={<QuestionSets />} />
+          <Route path="/sets/:id" element={<SetDetail />} />
+          <Route path="/api-keys" element={<APIKeys />} />
+          <Route path="/sessions" element={<Sessions />} />
+          <Route path="/sessions/:roomId" element={<SessionDetail />} />
+          <Route path="/progress-reports" element={<ProgressReports />} />
+          <Route path="/docs" element={<Docs />} />
+          <Route path="/sandbox" element={<Sandbox />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      </Routes>
+    </AskProvider>
   </BrowserRouter>
 );
 

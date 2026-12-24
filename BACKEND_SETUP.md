@@ -19,7 +19,7 @@ That's it! Your frontend will connect to your Render backend.
   - Local dev: `http://127.0.0.1:8000`
 
 ### What happens if not set
-- Falls back to `https://api.speakyourmind.app` if deployed (PROD)
+- Falls back to `https://api.symedu.in` if deployed (PROD)
 - Falls back to `http://127.0.0.1:8000` if local development
 
 ## Backend Requirements
