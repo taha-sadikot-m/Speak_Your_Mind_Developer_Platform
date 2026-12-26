@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { CopyButton } from './ui';
 
-type Lang = 'curl' | 'python' | 'javascript' | 'php' | 'json';
-const NAMES: Record<string, string> = { curl: 'cURL', python: 'Python', javascript: 'JavaScript', php: 'PHP', json: 'JSON' };
+type Lang = 'curl' | 'python' | 'javascript' | 'php' | 'json' | 'kotlin' | 'swift' | 'reactnative' | 'flutter';
+const NAMES: Record<string, string> = { curl: 'cURL', python: 'Python', javascript: 'JavaScript', php: 'PHP', json: 'JSON', kotlin: 'Android', swift: 'iPhone', reactnative: 'React Native', flutter: 'Flutter' };
 
 const STRING = '"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'';
+const APP = `(?<c>\\/\\/[^\\n]*)|(?<s>${STRING})|(?<k>\\b(?:class|object|override|fun|func|private|val|var|let|const|final|if|else|return|import|from|export|await|async|true|false|null|nil|in|self|this)\\b)|(?<n>\\b\\d+\\b)|(?<p>[A-Za-z_]+(?=\\())`;
 const RULES: Record<Lang, string> = {
+  kotlin: APP, swift: APP, reactnative: APP, flutter: APP,
   curl: `(?<c>(?<=^|\\n)#[^\\n]*)|(?<s>${STRING})|(?<k>\\b(?:curl|POST|GET|PUT|PATCH|DELETE)\\b)|(?<p>(?<=\\s)-{1,2}[A-Za-z]+)`,
   python: `(?<c>#[^\\n]*)|(?<s>f?(?:${STRING}))|(?<k>\\b(?:import|from|def|return|if|else|while|for|in|True|False|None|not|break)\\b)|(?<n>\\b\\d+(?:\\.\\d+)?\\b)|(?<p>[A-Za-z_]+(?=\\())`,
   javascript: `(?<c>\\/\\/[^\\n]*)|(?<s>${STRING}|\`[^\`]*\`)|(?<k>\\b(?:const|let|async|await|return|import|from|if|else|while|for|of|new|throw|true|false)\\b)|(?<n>\\b\\d+\\b)|(?<p>[A-Za-z_]+(?=\\())`,

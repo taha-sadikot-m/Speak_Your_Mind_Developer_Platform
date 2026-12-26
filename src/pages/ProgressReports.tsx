@@ -115,8 +115,8 @@ const ProgressReports: React.FC = () => {
                           <label className="row" style={{ flexWrap: 'nowrap', gap: 16, cursor: 'pointer' }}>
                             <input type="checkbox" style={{ width: 22, height: 22, accentColor: '#012a6c', flex: 'none' }} checked={on} disabled={!on && picked.length >= MOST}
                               onChange={() => setPicked(on ? picked.filter((id) => id !== s.room_id) : [...picked, s.room_id])} />
-                            <span style={{ flex: 1 }}><span className="main">{s.candidate_name}</span><small>{s.set_name}</small></span>
-                            <span className="fine">{dayTime(s.completed_at ?? s.created_at)}</span>
+                            <span className="pick"><span><span className="main">{s.candidate_name}</span><small>{s.set_name}</small></span>
+                              <span className="fine">{dayTime(s.completed_at ?? s.created_at)}</span></span>
                           </label>
                         </td></tr>
                       );

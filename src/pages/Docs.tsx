@@ -26,6 +26,7 @@ const SECTIONS = [
   { id: 'create-bulk', label: 'Create in bulk' },
   { id: 'status', label: 'Get status' },
   { id: 'analysis', label: 'Get results' },
+  { id: 'in-app', label: 'Show it in your app' },
   { id: 'conduct', label: 'Interview conduct' },
   { id: 'run-analysis', label: 'Analyse again' },
   { id: 'progress-reports', label: 'Progress reports' },
@@ -357,6 +358,140 @@ $rooms = json_decode($res->getBody(), true)["data"];`,
               conduct: { level: "REVIEW", times_left_page: 1, seconds_away: 12, paste_attempts: 0, spoken_percent: 94, ended_by: "candidate", events: [{ kind: "left", question_index: 1, seconds: 12, at: "2026-01-15T10:32:00Z" }] }
             }
           }} />
+        </Section>
+
+        {/* === In an app === */}
+        <Section id="in-app" title="Show it in your app">
+          <p>
+            Candidates answer by speaking, so the page needs the microphone. In a normal browser it asks for this itself. Inside your own app
+            (a WebView), <strong>your app has to pass the permission on</strong>. Without that, candidates see “This app isn’t sharing its microphone” and can only type.
+          </p>
+          <Note>
+            <strong>The simplest way:</strong> open the <code className="ic-code">room_url</code> in a Chrome Custom Tab on Android or SFSafariViewController on iPhone.
+            The microphone then works with no extra code.
+          </Note>
+          <p>To use a WebView instead:</p>
+          <CodeBlock code={{
+            kotlin: `// AndroidManifest.xml needs these three lines:
+// <uses-permission android:name="android.permission.INTERNET" />
+// <uses-permission android:name="android.permission.RECORD_AUDIO" />
+// <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+// Add this to the activity, so turning the phone does not reload the interview:
+// android:configChanges="orientation|screenSize|keyboardHidden"
+
+class InterviewActivity : ComponentActivity() {
+    private var waiting: PermissionRequest? = null
+
+    private val askForMic =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+            if (allowed) waiting?.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+            else waiting?.deny()
+            waiting = null
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val webView = WebView(this)
+        setContentView(webView)
+        webView.settings.javaScriptEnabled = true
+        webView.settings.domStorageEnabled = true
+        webView.settings.mediaPlaybackRequiresUserGesture = false // reads questions aloud
+        webView.webViewClient = WebViewClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) {
+                val isRoom = request.origin.host == "www.symedu.in"
+                val wantsMic = PermissionRequest.RESOURCE_AUDIO_CAPTURE in request.resources
+                if (isRoom && wantsMic) {
+                    waiting = request
+                    askForMic.launch(Manifest.permission.RECORD_AUDIO)
+                } else {
+                    request.deny()
+                }
+            }
+        }
+        webView.loadUrl(intent.getStringExtra("room_url")!!)
+    }
+}`,
+            swift: `// Info.plist needs NSMicrophoneUsageDescription, for example:
+// "Your interview answers are spoken aloud."
+
+class InterviewViewController: UIViewController, WKUIDelegate {
+    var roomURL: URL!
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = [] // reads questions aloud
+
+        let webView = WKWebView(frame: view.bounds, configuration: config)
+        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        webView.uiDelegate = self
+        view.addSubview(webView)
+        webView.load(URLRequest(url: roomURL))
+    }
+
+    // iOS 15 and later
+    func webView(_ webView: WKWebView,
+                 requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo,
+                 type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        let allowed = origin.host == "www.symedu.in" && type == .microphone
+        decisionHandler(allowed ? .grant : .deny)
+    }
+}`,
+            reactnative: `// Android: add RECORD_AUDIO and MODIFY_AUDIO_SETTINGS to AndroidManifest.xml
+// iPhone: add NSMicrophoneUsageDescription to Info.plist
+import { useEffect, useState } from 'react';
+import { PermissionsAndroid, Platform } from 'react-native';
+import { WebView } from 'react-native-webview';
+
+export function InterviewScreen({ roomUrl }) {
+  const [ready, setReady] = useState(Platform.OS !== 'android');
+
+  useEffect(() => {
+    if (Platform.OS === 'android') {
+      PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO)
+        .finally(() => setReady(true));
+    }
+  }, []);
+
+  if (!ready) return null;
+  return (
+    <WebView
+      source={{ uri: roomUrl }}
+      domStorageEnabled
+      allowsInlineMediaPlayback
+      mediaPlaybackRequiresUserAction={false}
+      mediaCapturePermissionGrantType="grantIfSameHostElsePrompt"
+    />
+  );
+}`,
+            flutter: `// Packages: webview_flutter, permission_handler
+// Android: add RECORD_AUDIO and MODIFY_AUDIO_SETTINGS to AndroidManifest.xml
+// iPhone: add NSMicrophoneUsageDescription to Info.plist, and turn on
+// PERMISSION_MICROPHONE in the Podfile (see permission_handler)
+
+final controller = WebViewController(
+  onPermissionRequest: (request) async {
+    final mic = await Permission.microphone.request();
+    if (mic.isGranted) {
+      await request.grant();
+    } else {
+      await request.deny();
+    }
+  },
+)
+  ..setJavaScriptMode(JavaScriptMode.unrestricted)
+  ..loadRequest(Uri.parse(roomUrl));
+
+// Then show it with: WebViewWidget(controller: controller)`,
+          }} />
+          <p>
+            Give the WebView the whole screen, and don’t open other screens or apps over it: that counts as leaving the page.
+            On a website, link to the <code className="ic-code">room_url</code>. It doesn’t open inside an iframe.
+          </p>
         </Section>
 
         {/* === Conduct === */}

@@ -5,7 +5,7 @@ import { Icon, type IconName } from './ui';
 
 type Item = { to: string; icon: IconName; label: string; short?: string };
 const MANAGE: Item[] = [
-  { to: '/dashboard', icon: 'squares-four', label: 'Dashboard' },
+  { to: '/dashboard', icon: 'squares-four', label: 'Dashboard', short: 'Home' },
   { to: '/sets', icon: 'folders', label: 'Question sets', short: 'Sets' },
   { to: '/sessions', icon: 'monitor-play', label: 'Interviews' },
   { to: '/progress-reports', icon: 'trend-up', label: 'Progress reports' },
