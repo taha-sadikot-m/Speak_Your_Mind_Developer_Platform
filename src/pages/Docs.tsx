@@ -27,6 +27,7 @@ const SECTIONS = [
   { id: 'status', label: 'Track an interview' },
   { id: 'list', label: 'List interviews' },
   { id: 'analysis', label: 'Get results' },
+  { id: 'role-fit', label: 'Role fit' },
   { id: 'in-app', label: 'Show it in your app' },
   { id: 'address', label: 'Status in the address' },
   { id: 'conduct', label: 'Interview conduct' },
@@ -144,6 +145,7 @@ $res = $client->post(
                 <Param name="candidate_name"      type="string"  required desc="Full name — shown in the interview room" />
                 <Param name="candidate_email"     type="string"  required desc="Candidate email address" />
                 <Param name="candidate_metadata"  type="object"         desc="Optional key-value metadata (e.g. job_id, role)" />
+                <Param name="role_fit"            type="boolean"        desc="Adds which role the candidate seems to suit to the results (default false). See Role fit" />
                 <Param name="webhook_url"         type="string"         desc="Where to send events about this interview. Left out, the address saved on your API key is used" />
                 <Param name="webhook_events"      type="string[]"       desc="Which events to send, such as interview.ended. Left out, the choice saved on your API key is used. See Webhooks" />
                 <Param name="return_url"          type="string"         desc="Where the candidate goes when the interview ends, with its status added. Left out, the address saved on your API key is used. See Status in the address" />
@@ -343,6 +345,7 @@ $rooms = json_decode($res->getBody(), true)["data"];`,
               candidate_email: "alice@company.com",
               candidate_metadata: { job_id: "SWE-042" },
               room_url: "https://www.symedu.in/interview-room/e4a1f923-...",
+              role_fit: false,
               analysis_status: "PENDING",
               overall_score: null,
               verdict: null,
@@ -451,6 +454,140 @@ $rooms = json_decode($res->getBody(), true)["data"];`,
               conduct: { level: "REVIEW", times_left_page: 1, seconds_away: 12, paste_attempts: 0, spoken_percent: 94, ended_by: "candidate", events: [{ kind: "left", question_index: 1, seconds: 12, at: "2026-01-15T10:32:00Z" }] }
             }
           }} />
+        </Section>
+
+        {/* === Role fit === */}
+        <Section id="role-fit" title="Role fit">
+          <p>
+            Turn this on when you create an interview, and the results also say which role the candidate seems to suit, with their own words as proof.
+            It’s off unless you ask for it, and it never changes the score.
+          </p>
+          <div className="card flush">
+            <table className="tbl params stackable">
+              <thead><tr><th>Field</th><th>Type</th><th>What it does</th></tr></thead>
+              <tbody>
+                <Param name="role_fit" type="boolean" desc="Set to true to turn it on" />
+                <Param name="roles" type="array" desc="The 2 to 6 roles you’re hiring for. Each is a title, or a title and description. Left out, we suggest roles" />
+                <Param name="applied_for" type="string" desc="The role they applied for. It’s always compared, and marked in the results" />
+              </tbody>
+            </table>
+          </div>
+          <CodeBlock code={{
+            curl: `curl -X POST https://api.symedu.in/api/v1/developer/sessions/ \\
+  -H "X-API-Key: sym_live_your_key_here" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "set_id": "3f4a1b2c-...",
+    "candidate_name": "Alice Smith",
+    "candidate_email": "alice@company.com",
+    "role_fit": true,
+    "applied_for": "Software Engineer",
+    "roles": [
+      "Data Analyst",
+      "Software Engineer",
+      {"title": "Associate L2", "description": "Sells our courses to colleges, by phone and in person."}
+    ]
+  }'`,
+            python: `response = requests.post(
+    "https://api.symedu.in/api/v1/developer/sessions/",
+    headers={"X-API-Key": "sym_live_your_key_here"},
+    json={
+        "set_id": "3f4a1b2c-...",
+        "candidate_name": "Alice Smith",
+        "candidate_email": "alice@company.com",
+        "role_fit": True,
+        "applied_for": "Software Engineer",
+        "roles": [
+            "Data Analyst",
+            "Software Engineer",
+            {"title": "Associate L2", "description": "Sells our courses to colleges, by phone and in person."},
+        ],
+    },
+    timeout=60,
+)
+response.raise_for_status()`,
+            javascript: `const res = await fetch("https://api.symedu.in/api/v1/developer/sessions/", {
+  method: "POST",
+  headers: { "X-API-Key": "sym_live_your_key_here", "Content-Type": "application/json" },
+  body: JSON.stringify({
+    set_id: "3f4a1b2c-...",
+    candidate_name: "Alice Smith",
+    candidate_email: "alice@company.com",
+    role_fit: true,
+    applied_for: "Software Engineer",
+    roles: [
+      "Data Analyst",
+      "Software Engineer",
+      { title: "Associate L2", description: "Sells our courses to colleges, by phone and in person." }
+    ]
+  })
+});
+if (!res.ok) throw new Error(await res.text());`,
+            php: `$res = $client->post("https://api.symedu.in/api/v1/developer/sessions/", [
+    "headers" => ["X-API-Key" => "sym_live_your_key_here"],
+    "json"    => [
+        "set_id"          => "3f4a1b2c-...",
+        "candidate_name"  => "Alice Smith",
+        "candidate_email" => "alice@company.com",
+        "role_fit"        => true,
+        "applied_for"     => "Software Engineer",
+        "roles"           => [
+            "Data Analyst",
+            "Software Engineer",
+            ["title" => "Associate L2", "description" => "Sells our courses to colleges, by phone and in person."],
+        ],
+    ]
+]);`,
+          }} />
+          <Note>
+            <strong>Use a description when the title doesn’t explain the job.</strong> We can’t know what “Associate L2” does at your company.
+            In a bulk request, give these fields once for everyone. A candidate can have their own <code className="ic-code">applied_for</code>.
+          </Note>
+          <h3>What comes back</h3>
+          <p>
+            Look for <code className="ic-code">role_fit</code> inside <code className="ic-code">analysis</code>, both in <Link className="link" to="#analysis">Get results</Link> and
+            in the <code className="ic-code">interview.completed</code> webhook. Roles are in order, best first.
+          </p>
+          <JSONBlock label="analysis.role_fit" obj={{
+            status: "READY",
+            best_role: "Data Analyst",
+            close_call: false,
+            applied_for: "Software Engineer",
+            evidence: "FAIR",
+            answers_used: 5,
+            roles: [{
+              title: "Data Analyst",
+              fit: 56,
+              level: "GOOD",
+              applied_for: false,
+              reason: "They cleaned two years of records and explained the result to a manager. Their SQL is still unknown.",
+              needs: [
+                { need: "Cleaning data", rating: 8, question_index: 0, quote: "I cleaned two years of hostel mess data in Excel", note: "They worked through a real, messy dataset.", ask_next: null },
+                { need: "SQL querying", rating: null, question_index: null, quote: null, note: null, ask_next: "How would you find the ten largest customers from two tables?" }
+              ]
+            }]
+          }} />
+          <h3>What the fields mean</h3>
+          <div className="card flush">
+            <table className="tbl params stackable">
+              <thead><tr><th>Field</th><th>Type</th><th>What it means</th></tr></thead>
+              <tbody>
+                <Param name="status" type="string" desc="READY, NOT_ENOUGH_SAID if they said too little to judge, or FAILED if we couldn’t compare roles. Only READY has roles. The rest of the results are complete either way" />
+                <Param name="best_role" type="string or null" desc="The best match. Null when no role stood out" />
+                <Param name="close_call" type="boolean" desc="True when the top two are 10 points apart or less. Show both: one interview can’t separate them" />
+                <Param name="evidence" type="string" desc="How much they said: STRONG, FAIR or THIN" />
+                <Param name="fit" type="integer" desc="0 to 100: how much of what the role needs they showed. The average of its ratings, with unproven needs as 0" />
+                <Param name="level" type="string" desc="STRONG from 70, GOOD from 50, PARTIAL from 30, otherwise WEAK" />
+                <Param name="rating" type="number or null" desc="0 to 10 for one need. Null means nothing they said showed it, which isn’t the same as being bad at it" />
+                <Param name="quote" type="string or null" desc="The candidate’s own words. We check that they said them, and ignore a rating that has none" />
+                <Param name="ask_next" type="string or null" desc="A question for your next round, when this need is unproven or could be stronger" />
+              </tbody>
+            </table>
+          </div>
+          <Note tone="gold">
+            <strong>A suggestion, not a decision.</strong> It comes from one interview. We leave out the candidate’s name, email and metadata when comparing roles, but
+            a person should still make the choice. If you show this to people, show the quotes and the unproven needs with it.
+          </Note>
         </Section>
 
         {/* === In an app === */}

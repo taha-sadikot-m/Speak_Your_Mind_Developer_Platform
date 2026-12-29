@@ -14,6 +14,12 @@ interface Endpoint {
   desc: string; params: string[]; buildBody: (values: Record<string, string>) => string;
 }
 
+const roleFit = (v: Record<string, string>) => {
+  if (!v.role_fit) return {};
+  const roles = (v.roles || '').split(',').map((r) => r.trim()).filter(Boolean);
+  return { role_fit: true, ...(roles.length ? { roles } : {}), ...(v.applied_for ? { applied_for: v.applied_for } : {}) };
+};
+
 /* ── Requests you can try ────────────────────────────── */
 const ENDPOINTS: Endpoint[] = [
   {
@@ -104,12 +110,13 @@ const ENDPOINTS: Endpoint[] = [
     path: '/api/v1/developer/sessions/',
     auth: 'apikey',
     desc: 'Returns room_url, the link to give your candidate',
-    params: ['set_id', 'candidate_name', 'candidate_email', 'return_url', 'webhook_url'],
+    params: ['set_id', 'candidate_name', 'candidate_email', 'role_fit', 'roles', 'applied_for', 'return_url', 'webhook_url'],
     buildBody: (v: Record<string, string>) => JSON.stringify({
       set_id:              v.set_id || '',
       candidate_name:      v.candidate_name || 'Alice Smith',
       candidate_email:     v.candidate_email || 'alice@example.com',
       candidate_metadata:  { source: 'sandbox' },
+      ...roleFit(v),
       ...(v.return_url ? { return_url: v.return_url } : {}),
       ...(v.webhook_url ? { webhook_url: v.webhook_url, webhook_events: ['interview.ended', 'interview.completed'] } : {}),
       expiry_hours: 72,
@@ -122,10 +129,11 @@ const ENDPOINTS: Endpoint[] = [
     path: '/api/v1/developer/sessions/bulk/',
     auth: 'apikey',
     desc: 'Up to 100 candidates in one request',
-    params: ['set_id'],
+    params: ['set_id', 'role_fit', 'roles', 'applied_for'],
     buildBody: (v: Record<string, string>) => JSON.stringify({
       set_id: v.set_id || '',
       expiry_hours: 72,
+      ...roleFit(v),
       candidates: [
         { candidate_name: 'Alice Smith', candidate_email: 'alice@example.com', candidate_metadata: { student_id: '101' } },
         { candidate_name: 'Ravi Kumar', candidate_email: 'ravi@example.com', candidate_metadata: { student_id: '102' } },
@@ -260,6 +268,9 @@ const PARAMS: Record<string, { label: string; hint?: string; example?: string; o
   batch_id: { label: 'Batch ID', hint: 'The batch_id you got when creating the reports.' },
   candidate_name: { label: 'Candidate’s name', example: 'Alice Smith', optional: true },
   candidate_email: { label: 'Candidate’s email', example: 'alice@example.com', optional: true },
+  role_fit: { label: 'Role fit', hint: 'Adds which role the candidate seems to suit to the results.', optional: true },
+  roles: { label: 'Roles to compare (optional)', hint: '2 to 6, separated by commas. Leave it empty and we’ll suggest some.', example: 'Data Analyst, Sales Executive', optional: true },
+  applied_for: { label: 'Role they applied for (optional)', example: 'Data Analyst', optional: true },
   return_url: { label: 'Return address (optional)', hint: 'Where the candidate goes when the interview ends.', example: 'https://your-site.com/interview-done', optional: true },
   webhook_url: { label: 'Webhook address (optional)', example: 'https://your-site.com/hooks/sym', optional: true },
   session_room_ids: { label: 'Interview IDs', hint: 'Up to 5 completed interviews, separated by commas.' },
@@ -362,7 +373,12 @@ const Sandbox: React.FC = () => {
           ) : <Note>This request uses your sign-in, so it doesn’t need a key.</Note>}
           {live && <Note tone="gold">This is a Live key. Requests affect your real account.</Note>}
 
-          {ep.params.map((p) => (
+          {ep.params.filter((p) => (p !== 'roles' && p !== 'applied_for') || values.role_fit).map((p) => (p === 'role_fit' ? (
+            <label key={p} className="tick">
+              <input type="checkbox" checked={!!values.role_fit} onChange={(e) => setValues({ ...values, role_fit: e.target.checked ? 'true' : '' })} />
+              <span><b>{PARAMS[p].label}</b><small>{PARAMS[p].hint}</small></span>
+            </label>
+          ) : (
             <label key={p} className={`fld ${p.startsWith('candidate_') ? 'half' : ''}`}><span>{PARAMS[p]?.label ?? p}</span>
               {p === 'set_id' && sets.length > 0 ? (
                 <select className="in" value={values[p] || ''} onChange={(e) => setValues({ ...values, [p]: e.target.value })}>
@@ -372,7 +388,7 @@ const Sandbox: React.FC = () => {
               ) : <input className={`in ${p.endsWith('_id') || p.endsWith('_ids') ? 'mono' : ''}`} value={values[p] || ''} placeholder={PARAMS[p]?.example} onChange={(e) => setValues({ ...values, [p]: e.target.value })} />}
               {PARAMS[p]?.hint && <small>{PARAMS[p].hint}</small>}
             </label>
-          ))}
+          )))}
 
           {hasBody && (
             <div className="fld">

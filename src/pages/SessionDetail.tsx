@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { errorText, sessionApi } from '../services/api';
 import CoachReport from '../components/CoachReport';
+import RoleFit from '../components/RoleFit';
 import { Deliveries, type Delivery } from '../components/webhooks';
 import { CopyLine, Icon, LoadError, Meter, Note, PageHead, Skeleton, Spinner, Status, dayTime, minutes, oneDecimal, plural, scoreTone, sentence, statusLabel, useAsk } from '../components/ui';
 
@@ -18,7 +19,7 @@ interface Session {
   room_id: string; set_name: string; candidate_name: string; candidate_email: string;
   candidate_metadata: Record<string, unknown> | null; status: string; room_url: string;
   expires_at: string; started_at: string | null; completed_at: string | null;
-  return_url: string | null; webhook_url: string | null; webhook_events: string[]; webhook_deliveries: Delivery[];
+  role_fit: { applied_for: string | null; roles: { title: string }[] } | null; return_url: string | null; webhook_url: string | null; webhook_events: string[]; webhook_deliveries: Delivery[];
   progress: { current_question: number | null; answered: number; total_questions: number }; overall_score: number | null; verdict: string | null;
   analysis_status: string; analysis: Record<string, any> | null; answers: Answer[]; created_at: string; conduct?: Conduct | null;
   progress_report_latest?: { report_id: string; batch_id: string; status: string; generated_at: string | null } | null;
@@ -200,6 +201,7 @@ const SessionDetail: React.FC = () => {
               <div><dt>{s.completed_at ? 'Completed' : open ? 'Link works until' : 'Link expired'}</dt><dd>{dayTime(s.completed_at ?? s.expires_at)}</dd></div>
               <div><dt>Time taken</dt><dd>{took !== null ? minutes(took) : '–'}</dd></div>
               <div><dt>Analysis</dt><dd>{s.status === 'COMPLETED' ? statusLabel(s.analysis_status, 'work') : 'Starts when the interview ends'}</dd></div>
+              {s.role_fit && <div style={{ gridColumn: '1 / -1' }}><dt>Role fit</dt><dd>{s.role_fit.roles.length ? `Comparing ${s.role_fit.roles.map((r) => r.title).join(', ')}` : 'We’ll suggest roles'}{s.role_fit.applied_for && `. Applied for ${s.role_fit.applied_for}`}</dd></div>}
               {s.return_url && <div style={{ gridColumn: '1 / -1' }}><dt>Candidate goes back to</dt><dd>{s.return_url}</dd></div>}
               {details.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{typeof value === 'object' ? JSON.stringify(value) : String(value)}</dd></div>)}
             </dl>
@@ -227,6 +229,8 @@ const SessionDetail: React.FC = () => {
             <Analysis analysis={analysis} />
           </section>
         )}
+
+        {analysis?.role_fit && <RoleFit key={s.analysis_status + s.overall_score} fit={analysis.role_fit} />}
 
         {s.conduct && s.conduct.level !== 'HIGH' && conductCard}
 
