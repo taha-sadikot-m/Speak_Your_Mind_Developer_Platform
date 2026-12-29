@@ -87,8 +87,8 @@ export const apiKeyApi = {
 
 // ── Webhooks ──────────────────────────────────────────────────────────────────
 export const webhookApi = {
-  /** Defaults for interviews created with this key. Null for both turns them off. */
-  save: (keyId: string, data: { webhook_url: string | null; webhook_events: string[] | null }) =>
+  /** Defaults for interviews created with this key. Null turns one off. */
+  save: (keyId: string, data: { webhook_url: string | null; webhook_events: string[] | null; return_url: string | null }) =>
     portalApi.patch(`/api-keys/${keyId}/`, data),
   test: (keyId: string) => portalApi.post(`/api-keys/${keyId}/test-webhook/`),
   resend: (deliveryId: string) => portalApi.post(`/webhook-deliveries/${deliveryId}/resend/`),

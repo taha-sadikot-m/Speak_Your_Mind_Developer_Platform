@@ -104,12 +104,13 @@ const ENDPOINTS: Endpoint[] = [
     path: '/api/v1/developer/sessions/',
     auth: 'apikey',
     desc: 'Returns room_url, the link to give your candidate',
-    params: ['set_id', 'candidate_name', 'candidate_email', 'webhook_url'],
+    params: ['set_id', 'candidate_name', 'candidate_email', 'return_url', 'webhook_url'],
     buildBody: (v: Record<string, string>) => JSON.stringify({
       set_id:              v.set_id || '',
       candidate_name:      v.candidate_name || 'Alice Smith',
       candidate_email:     v.candidate_email || 'alice@example.com',
       candidate_metadata:  { source: 'sandbox' },
+      ...(v.return_url ? { return_url: v.return_url } : {}),
       ...(v.webhook_url ? { webhook_url: v.webhook_url, webhook_events: ['interview.ended', 'interview.completed'] } : {}),
       expiry_hours: 72,
     }, null, 2),
@@ -259,6 +260,7 @@ const PARAMS: Record<string, { label: string; hint?: string; example?: string; o
   batch_id: { label: 'Batch ID', hint: 'The batch_id you got when creating the reports.' },
   candidate_name: { label: 'Candidate’s name', example: 'Alice Smith', optional: true },
   candidate_email: { label: 'Candidate’s email', example: 'alice@example.com', optional: true },
+  return_url: { label: 'Return address (optional)', hint: 'Where the candidate goes when the interview ends.', example: 'https://your-site.com/interview-done', optional: true },
   webhook_url: { label: 'Webhook address (optional)', example: 'https://your-site.com/hooks/sym', optional: true },
   session_room_ids: { label: 'Interview IDs', hint: 'Up to 5 completed interviews, separated by commas.' },
 };

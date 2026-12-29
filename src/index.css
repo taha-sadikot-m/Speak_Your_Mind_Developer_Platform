@@ -328,6 +328,11 @@
 .picks b { display: block; font-size: 14.5px; line-height: 1.5; font-weight: 600; color: var(--ink); }
 .picks small { display: block; font-size: 13px; line-height: 1.45; color: var(--muted); }
 
+/* An address in the docs */
+.addr { padding: 16px 20px; border-radius: var(--r2); background: var(--paper2); font-size: 14px; line-height: 1.7; }
+.addr code { color: var(--body); overflow-wrap: anywhere; }
+.addr b { font-weight: 600; color: var(--ink); background: rgba(254, 213, 1, .5); border-radius: 4px; padding: 1px 3px; }
+
 /* Webhook deliveries */
 .sent { margin-top: 14px; }
 .sent li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; padding: 14px 0; border-top: 1px solid var(--rule); }

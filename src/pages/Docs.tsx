@@ -28,6 +28,7 @@ const SECTIONS = [
   { id: 'list', label: 'List interviews' },
   { id: 'analysis', label: 'Get results' },
   { id: 'in-app', label: 'Show it in your app' },
+  { id: 'address', label: 'Status in the address' },
   { id: 'conduct', label: 'Interview conduct' },
   { id: 'run-analysis', label: 'Analyse again' },
   { id: 'progress-reports', label: 'Progress reports' },
@@ -145,6 +146,7 @@ $res = $client->post(
                 <Param name="candidate_metadata"  type="object"         desc="Optional key-value metadata (e.g. job_id, role)" />
                 <Param name="webhook_url"         type="string"         desc="Where to send events about this interview. Left out, the address saved on your API key is used" />
                 <Param name="webhook_events"      type="string[]"       desc="Which events to send, such as interview.ended. Left out, the choice saved on your API key is used. See Webhooks" />
+                <Param name="return_url"          type="string"         desc="Where the candidate goes when the interview ends, with its status added. Left out, the address saved on your API key is used. See Status in the address" />
                 <Param name="expiry_hours"        type="integer"        desc="Hours until room_url expires (default 72, max 168)" />
               </tbody>
             </table>
@@ -585,6 +587,123 @@ final controller = WebViewController(
           </p>
         </Section>
 
+        {/* === Status in the address === */}
+        <Section id="address" title="Status in the address">
+          <p>
+            The interview page always shows its status in its own address. An app that holds the page can read it there and knows when to close it.
+            When the interview ends the page loads once more, so apps that only notice page loads see it too.
+          </p>
+          <div className="addr"><code>https://www.symedu.in/interview-room/e4a1f923-…<wbr />?room_id=e4a1f923-…<wbr />&amp;<b>status=COMPLETED</b><wbr />&amp;ended_by=candidate<wbr />&amp;at=1777112649<wbr />&amp;signature=5f1c…</code></div>
+          <div className="card flush">
+            <table className="tbl params stackable">
+              <thead><tr><th>Field</th><th>Type</th><th>What it means</th></tr></thead>
+              <tbody>
+                <Param name="room_id" type="uuid" desc="The interview" />
+                <Param name="status" type="string" desc="PENDING, IN_PROGRESS, COMPLETED or EXPIRED, as in Track an interview" />
+                <Param name="ended_by" type="string" desc="candidate, leaves or abandoned. Empty until the interview ends, and for expired links" />
+                <Param name="at" type="integer" desc="When it reached this status, in seconds since 1970" />
+                <Param name="signature" type="string" desc="Proves that we wrote the values above" />
+              </tbody>
+            </table>
+          </div>
+          <h3>Send the candidate back to you</h3>
+          <p>
+            Give a <code className="ic-code">return_url</code> when you create the interview, or save one for a key under <Link className="link" to="/api-keys">API keys</Link>.
+            When the interview ends, the candidate sees a short thank-you and goes to that address, with the same five fields added. Your own fields are kept.
+          </p>
+          <Note><strong>If you open the interview in a browser, use this.</strong> A website can’t read the address of another tab, but it can read the address of its own page when the candidate returns. The same goes for an app that uses a Chrome Custom Tab or SFSafariViewController: give an <code className="ic-code">https://</code> <code className="ic-code">return_url</code> that opens your app (an App Link or Universal Link).</Note>
+          <h3>Notice the end in your app</h3>
+          <CodeBlock code={{
+            kotlin: `// The address changes while the interview runs, and the page loads again when it ends
+webView.webViewClient = object : WebViewClient() {
+    override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+        when (Uri.parse(url).getQueryParameter("status")) {
+            "COMPLETED", "EXPIRED" -> interviewIsOver(url) // send url to your server to check it
+        }
+    }
+}`,
+            swift: `// Keep a reference to the observation for as long as the web view is on screen
+observation = webView.observe(\\.url, options: [.new]) { [weak self] webView, _ in
+    guard let url = webView.url,
+          let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+          let status = items.first(where: { $0.name == "status" })?.value,
+          ["COMPLETED", "EXPIRED"].contains(status) else { return }
+    self?.interviewIsOver(url) // send url to your server to check it
+}`,
+            reactnative: `<WebView
+  source={{ uri: roomUrl }}
+  onNavigationStateChange={({ url }) => {
+    if (/[?&]status=(COMPLETED|EXPIRED)(&|$)/.test(url)) {
+      interviewIsOver(url); // send url to your server to check it
+    }
+  }}
+  // ...and the microphone settings from "Show it in your app"
+/>`,
+            flutter: `controller.setNavigationDelegate(NavigationDelegate(
+  onUrlChange: (change) {
+    final status = Uri.tryParse(change.url ?? '')?.queryParameters['status'];
+    if (status == 'COMPLETED' || status == 'EXPIRED') {
+      interviewIsOver(change.url!); // send the address to your server to check it
+    }
+  },
+));`,
+          }} />
+          <h3>Check that it’s real</h3>
+          <Note tone="gold">Anyone can type an address. Use it to move your screens along, but before you record a result, check the signature on your server or ask for the status there. Never put your webhook secret in an app.</Note>
+          <p>
+            Join the first four fields with full stops, then compare the HMAC-SHA256 made with your webhook secret. A changed address never matches.
+          </p>
+          <CodeBlock code={{
+            python: `import hashlib, hmac
+from urllib.parse import parse_qs, urlsplit
+
+SECRET = "your_webhook_secret_here"  # on your server only, never in an app
+
+def interview_status(url):
+    """The interview's status, or None if the address was not made by us."""
+    query = parse_qs(urlsplit(url).query, keep_blank_values=True)
+    room_id, status, ended_by, at, signature = (
+        query.get(name, [""])[0] for name in ("room_id", "status", "ended_by", "at", "signature")
+    )
+    message = f"{room_id}.{status}.{ended_by}.{at}"
+    expected = hmac.new(SECRET.encode(), message.encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(signature.encode(), expected.encode()):
+        return None
+    return {"room_id": room_id, "status": status, "ended_by": ended_by}`,
+            javascript: `import crypto from "crypto";
+
+const SECRET = "your_webhook_secret_here"; // on your server only, never in an app
+
+// The interview's status, or null if the address was not made by us
+function interviewStatus(url) {
+  const query = new URL(url).searchParams;
+  const [room_id, status, ended_by, at, signature] =
+    ["room_id", "status", "ended_by", "at", "signature"].map((name) => query.get(name) ?? "");
+  const expected = crypto.createHmac("sha256", SECRET)
+    .update(\`\${room_id}.\${status}.\${ended_by}.\${at}\`).digest("hex");
+  const sent = Buffer.from(signature), ours = Buffer.from(expected);
+  if (sent.length !== ours.length || !crypto.timingSafeEqual(sent, ours)) return null;
+  return { room_id, status, ended_by };
+}`,
+            php: `<?php
+$secret = "your_webhook_secret_here"; // on your server only, never in an app
+
+// The interview's status, or null if the address was not made by us
+function interview_status(string $url, string $secret): ?array {
+    parse_str(parse_url($url, PHP_URL_QUERY) ?? "", $q);
+    $q += ["room_id" => "", "status" => "", "ended_by" => "", "at" => "", "signature" => ""];
+    $message  = "{$q['room_id']}.{$q['status']}.{$q['ended_by']}.{$q['at']}";
+    $expected = hash_hmac("sha256", $message, $secret);
+    if (!hash_equals($expected, $q["signature"])) return null;
+    return ["room_id" => $q["room_id"], "status" => $q["status"], "ended_by" => $q["ended_by"]];
+}`,
+          }} />
+          <p>
+            Candidates sometimes close the page before it ends. The <Link className="link" to="#webhooks">webhook</Link> still arrives then, so use it for your records
+            and the address for what the candidate sees. The score is never in the address, because the candidate can read it.
+          </p>
+        </Section>
+
         {/* === Conduct === */}
         <Section id="conduct" title="Interview conduct">
           <p>
@@ -826,7 +945,7 @@ curl -X POST https://your-app.com/hooks/sym \\
               <EndpointRow method="PUT"  path="/api/v1/dev-portal/sets/{id}/questions/" desc="Replace all questions in a set" />
               <EndpointRow method="GET"  path="/api/v1/dev-portal/api-keys/" desc="List API keys" />
               <EndpointRow method="POST" path="/api/v1/dev-portal/api-keys/" desc="Create an API key" />
-              <EndpointRow method="PATCH" path="/api/v1/dev-portal/api-keys/{id}/" desc="Rename a key, turn it on or off, or set its webhook_url and webhook_events" />
+              <EndpointRow method="PATCH" path="/api/v1/dev-portal/api-keys/{id}/" desc="Rename a key, turn it on or off, or set its webhook_url, webhook_events and return_url" />
               <EndpointRow method="POST" path="/api/v1/dev-portal/api-keys/{id}/test-webhook/" desc="Send a webhook.test event now and see the answer" />
               <EndpointRow method="POST" path="/api/v1/dev-portal/webhook-deliveries/{id}/resend/" desc="Send an event again" />
               <EndpointRow method="GET"  path="/api/v1/dev-portal/sessions/" desc="List sessions (filterable by status, set)" />

@@ -18,7 +18,7 @@ interface Session {
   room_id: string; set_name: string; candidate_name: string; candidate_email: string;
   candidate_metadata: Record<string, unknown> | null; status: string; room_url: string;
   expires_at: string; started_at: string | null; completed_at: string | null;
-  webhook_url: string | null; webhook_events: string[]; webhook_deliveries: Delivery[];
+  return_url: string | null; webhook_url: string | null; webhook_events: string[]; webhook_deliveries: Delivery[];
   progress: { current_question: number | null; answered: number; total_questions: number }; overall_score: number | null; verdict: string | null;
   analysis_status: string; analysis: Record<string, any> | null; answers: Answer[]; created_at: string; conduct?: Conduct | null;
   progress_report_latest?: { report_id: string; batch_id: string; status: string; generated_at: string | null } | null;
@@ -200,6 +200,7 @@ const SessionDetail: React.FC = () => {
               <div><dt>{s.completed_at ? 'Completed' : open ? 'Link works until' : 'Link expired'}</dt><dd>{dayTime(s.completed_at ?? s.expires_at)}</dd></div>
               <div><dt>Time taken</dt><dd>{took !== null ? minutes(took) : '–'}</dd></div>
               <div><dt>Analysis</dt><dd>{s.status === 'COMPLETED' ? statusLabel(s.analysis_status, 'work') : 'Starts when the interview ends'}</dd></div>
+              {s.return_url && <div style={{ gridColumn: '1 / -1' }}><dt>Candidate goes back to</dt><dd>{s.return_url}</dd></div>}
               {details.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{typeof value === 'object' ? JSON.stringify(value) : String(value)}</dd></div>)}
             </dl>
             {open && <div className="fld" style={{ marginTop: 14 }}><span>Candidate’s link</span><CopyLine text={s.room_url} what="candidate’s link"><a className="quiet" href={s.room_url} target="_blank" rel="noopener noreferrer" aria-label="Open link in a new tab"><Icon name="arrow-up-right" /></a></CopyLine></div>}

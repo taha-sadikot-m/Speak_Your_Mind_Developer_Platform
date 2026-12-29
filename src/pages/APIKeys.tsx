@@ -11,7 +11,7 @@ interface APIKey {
   is_active: boolean; requests_per_minute: number;
   requests_today: number; requests_this_month: number;
   last_used_at: string | null; created_at: string;
-  webhook_url: string | null; webhook_events: string[];
+  webhook_url: string | null; webhook_events: string[]; return_url: string | null;
 }
 interface NewKey { key: string; webhook_secret: string; label: string }
 
@@ -151,12 +151,12 @@ const APIKeys: React.FC = () => {
                   </dl>
                   <div className="hook">
                     <div>
-                      <p className="fine">Webhook</p>
-                      {k.webhook_url
-                        ? <><p><code>{k.webhook_url}</code></p><p className="fine">{k.webhook_events.map(eventLabel).join(', ')}</p></>
-                        : <p>Not set up. We can tell your server when an interview ends.</p>}
+                      <p className="fine">When an interview ends</p>
+                      {!k.webhook_url && !k.return_url && <p>Not set up. We can tell your server, and send the candidate back to your site.</p>}
+                      {k.return_url && <p>Candidates go to <code>{k.return_url}</code></p>}
+                      {k.webhook_url && <><p>Events go to <code>{k.webhook_url}</code></p><p className="fine">{k.webhook_events.map(eventLabel).join(', ')}</p></>}
                     </div>
-                    {hooking !== k.id && <button type="button" className="btn line small" onClick={() => setHooking(k.id)}>{k.webhook_url ? 'Change or test' : 'Set up'}</button>}
+                    {hooking !== k.id && <button type="button" className="btn line small" onClick={() => setHooking(k.id)}>{k.webhook_url || k.return_url ? 'Change or test' : 'Set up'}</button>}
                     {hooking === k.id && <WebhookSettings hook={k} onSaved={load} onClose={() => setHooking('')} />}
                   </div>
                 </article>

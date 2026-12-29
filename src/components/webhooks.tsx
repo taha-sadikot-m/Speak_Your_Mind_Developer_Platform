@@ -19,27 +19,33 @@ export const eventLabel = (event: string) => EVENTS.find(([name]) => name === ev
 /** What we suggest to someone setting up a webhook for the first time. */
 const SUGGESTED = ['interview.ended', 'interview.completed', 'interview.analysis_failed'];
 
-interface Hook { id: string; webhook_url: string | null; webhook_events: string[] }
+interface Hook { id: string; webhook_url: string | null; webhook_events: string[]; return_url: string | null }
+const isWebAddress = (text: string) => /^https?:\/\/[^\s/]+/i.test(text);
 
 export const WebhookSettings: React.FC<{ hook: Hook; onSaved: () => Promise<void>; onClose: () => void }> = ({ hook, onSaved, onClose }) => {
   const [url, setUrl] = useState(hook.webhook_url ?? '');
   const [events, setEvents] = useState(hook.webhook_url ? hook.webhook_events : SUGGESTED);
+  const [back, setBack] = useState(hook.return_url ?? '');
   const [busy, setBusy] = useState<'' | 'save' | 'test'>('');
   const [error, setError] = useState('');
   const [test, setTest] = useState<Delivery | null>(null);
   const [saved, setSaved] = useState(false);
 
   const address = url.trim();
-  const changed = address !== (hook.webhook_url ?? '') || (!!address && [...events].sort().join() !== [...hook.webhook_events].sort().join());
+  const returnTo = back.trim();
+  const hookChanged = address !== (hook.webhook_url ?? '') || (!!address && [...events].sort().join() !== [...hook.webhook_events].sort().join());
+  const changed = hookChanged || returnTo !== (hook.return_url ?? '');
   const edit = (change: () => void) => { change(); setSaved(false); setTest(null); setError(''); };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (address && !/^https?:\/\/[^\s/]+/i.test(address)) { setError('Enter the full address, starting with https://'); return; }
+    if ([address, returnTo].some((text) => text && !isWebAddress(text))) { setError('Enter the full address, starting with https://'); return; }
     if (address && !events.length) { setError('Choose at least one event.'); return; }
     setBusy('save'); setError(''); setTest(null);
     try {
-      await webhookApi.save(hook.id, address ? { webhook_url: address, webhook_events: events } : { webhook_url: null, webhook_events: null });
+      await webhookApi.save(hook.id, {
+        webhook_url: address || null, webhook_events: address ? events : null, return_url: returnTo || null,
+      });
       await onSaved();
       setSaved(true);
     } catch (err) {
@@ -62,9 +68,13 @@ export const WebhookSettings: React.FC<{ hook: Hook; onSaved: () => Promise<void
   return (
     <form className="hookform" onSubmit={save} noValidate>
       <div className="form">
-        <label className="fld"><span>Send events to</span>
+        <label className="fld"><span>Send candidates back to</span>
+          <input className="in" type="url" inputMode="url" maxLength={500} value={back} onChange={(e) => edit(() => setBack(e.target.value))} placeholder="https://your-site.com/interview-done" />
+          <small>The page candidates return to when their interview ends. We add the interview’s status to the address. Leave it empty to end on our page.</small>
+        </label>
+        <label className="fld"><span>Webhook: send events to</span>
           <input className="in" type="url" inputMode="url" maxLength={500} value={url} onChange={(e) => edit(() => setUrl(e.target.value))} placeholder="https://your-site.com/hooks/sym" />
-          <small>Used for new interviews made with this key, unless the request gives its own. Leave it empty to send nothing.</small>
+          <small>Your server’s address. Leave it empty to send nothing.</small>
         </label>
         <fieldset className="picks" disabled={!address}>
           <legend>Tell me when</legend>
@@ -76,7 +86,7 @@ export const WebhookSettings: React.FC<{ hook: Hook; onSaved: () => Promise<void
           ))}
         </fieldset>
         {error && <Note tone="bad">{error}</Note>}
-        {saved && <Note tone="good">{hook.webhook_url ? 'Saved. Send a test to check that your server accepts it.' : 'Saved. New interviews won’t send events unless the request asks for them.'}</Note>}
+        {saved && <Note tone="good">Saved for new interviews made with this key. {hook.webhook_url && 'Send a test to check that your server accepts events.'}</Note>}
         {test && (test.status === 'DELIVERED'
           ? <Note tone="good">Your server accepted the test ({test.response_status}).</Note>
           : <Note tone="bad">The test didn’t get through. {test.error}</Note>)}
