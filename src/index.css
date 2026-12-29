@@ -316,6 +316,26 @@
 .keyrow .use dt { font-size: 13px; color: var(--muted); }
 .keyrow .use dd { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .keyrow.off .main { color: var(--muted); }
+.hook { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 14.5px; }
+.hook > div { flex: 1 1 260px; min-width: 0; }
+.hook code, .hookurl code { overflow-wrap: anywhere; color: var(--ink); }
+.hook > .hookform { flex: 1 0 100%; }
+.picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 24px; transition: opacity .18s; }
+.picks:disabled { opacity: .5; }
+.picks legend { margin-bottom: 6px; font: 600 14px/1.35 var(--sans); color: var(--ink); }
+.picks label { display: flex; align-items: start; gap: 12px; min-height: var(--h2); padding: 8px 0; cursor: pointer; }
+.picks input { flex: none; width: 20px; height: 20px; margin-top: 2px; accent-color: var(--ink); }
+.picks b { display: block; font-size: 14.5px; line-height: 1.5; font-weight: 600; color: var(--ink); }
+.picks small { display: block; font-size: 13px; line-height: 1.45; color: var(--muted); }
+
+/* Webhook deliveries */
+.sent { margin-top: 14px; }
+.sent li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; padding: 14px 0; border-top: 1px solid var(--rule); }
+.sent li:last-child { padding-bottom: 0; }
+.sent li > div { flex: 1 1 260px; min-width: 0; }
+.sent b { font-weight: 600; color: var(--ink); }
+.sent .fine { margin-top: 4px; }
+.sent .quiet { margin-inline: -10px; }
 
 /* Sandbox */
 /* Both halves are always the same height: the form sets it, and a long answer scrolls inside its panel. */
@@ -427,6 +447,7 @@
   .board .fill { padding: 20px 18px; }
   .two, .verdict, .skills, .steps { grid-template-columns: minmax(0, 1fr); }
   .form > .half, .form > .third { grid-column: span 6; }
+  .picks { grid-template-columns: minmax(0, 1fr); }
   .sum { gap: 12px; }
   .sum .card { padding: 16px; }
   .big { font-size: 1.9rem; }

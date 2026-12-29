@@ -85,6 +85,15 @@ export const apiKeyApi = {
   revoke: (id: string) => portalApi.delete(`/api-keys/${id}/`),
 };
 
+// ── Webhooks ──────────────────────────────────────────────────────────────────
+export const webhookApi = {
+  /** Defaults for interviews created with this key. Null for both turns them off. */
+  save: (keyId: string, data: { webhook_url: string | null; webhook_events: string[] | null }) =>
+    portalApi.patch(`/api-keys/${keyId}/`, data),
+  test: (keyId: string) => portalApi.post(`/api-keys/${keyId}/test-webhook/`),
+  resend: (deliveryId: string) => portalApi.post(`/webhook-deliveries/${deliveryId}/resend/`),
+};
+
 // ── Question Sets ─────────────────────────────────────────────────────────────
 export const setApi = {
   list: () => portalApi.get('/sets/'),

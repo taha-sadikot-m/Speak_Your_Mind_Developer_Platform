@@ -5,7 +5,7 @@ import { CopyLine, Note, PageHead } from '../components/ui';
 
 const Param: React.FC<{ name: string; type: string; required?: boolean; desc: string }> = ({ name, type, required, desc }) => (
   <tr>
-    <td><code>{name}</code>{required && <small>Required</small>}</td>
+    <td><code>{(name.match(/[^._]+[._]?/g) ?? [name]).map((part, i) => <React.Fragment key={i}>{i > 0 && <wbr />}{part}</React.Fragment>)}</code>{required && <small>Required</small>}</td>
     <td data-l="Type">{type}</td>
     <td data-l="What it does">{desc}</td>
   </tr>
@@ -24,7 +24,8 @@ const SECTIONS = [
   { id: 'auth', label: 'Authentication' },
   { id: 'create', label: 'Create an interview' },
   { id: 'create-bulk', label: 'Create in bulk' },
-  { id: 'status', label: 'Get status' },
+  { id: 'status', label: 'Track an interview' },
+  { id: 'list', label: 'List interviews' },
   { id: 'analysis', label: 'Get results' },
   { id: 'in-app', label: 'Show it in your app' },
   { id: 'conduct', label: 'Interview conduct' },
@@ -142,7 +143,8 @@ $res = $client->post(
                 <Param name="candidate_name"      type="string"  required desc="Full name — shown in the interview room" />
                 <Param name="candidate_email"     type="string"  required desc="Candidate email address" />
                 <Param name="candidate_metadata"  type="object"         desc="Optional key-value metadata (e.g. job_id, role)" />
-                <Param name="webhook_url"         type="string"         desc="URL to POST the analysis to when complete" />
+                <Param name="webhook_url"         type="string"         desc="Where to send events about this interview. Left out, the address saved on your API key is used" />
+                <Param name="webhook_events"      type="string[]"       desc="Which events to send, such as interview.ended. Left out, the choice saved on your API key is used. See Webhooks" />
                 <Param name="expiry_hours"        type="integer"        desc="Hours until room_url expires (default 72, max 168)" />
               </tbody>
             </table>
@@ -312,15 +314,104 @@ $rooms = json_decode($res->getBody(), true)["data"];`,
         </Section>
 
         {/* === Status === */}
-        <Section id="status" title="Get interview status">
+        <Section id="status" title="Track an interview">
+          <p>
+            Ask where one interview stands at any time: whether it has started, which question the candidate is on, and how it ended.
+            To be told instead of asking, use <Link className="link" to="#webhooks">webhooks</Link>.
+          </p>
           <div className="card flush ends">
-            <EndpointRow method="GET" path="/api/v1/developer/sessions/{room_id}/" desc="Returns current status without full analysis" />
+            <EndpointRow method="GET" path="/api/v1/developer/sessions/{room_id}/" desc="Status and progress of one interview" />
           </div>
           <CodeBlock code={{
             curl:       `curl https://api.symedu.in/api/v1/developer/sessions/{room_id}/ \\\n  -H "X-API-Key: sym_live_your_key_here"`,
-            python:     `r = requests.get(\n    f"https://api.symedu.in/api/v1/developer/sessions/{room_id}/",\n    headers={"X-API-Key": "sym_live_your_key_here"}\n)\nprint(r.json()["data"]["status"])  # PENDING | IN_PROGRESS | COMPLETED | EXPIRED`,
-            javascript: `const { data } = await (await fetch(\n  \`https://api.symedu.in/api/v1/developer/sessions/\${roomId}/\`,\n  { headers: { "X-API-Key": "sym_live_your_key_here" } }\n)).json();\nconsole.log(data.status);`,
-            php:        `$res = $client->get(".../{$roomId}/", ["headers" => ["X-API-Key" => "..."]]);\n$status = json_decode($res->getBody(), true)["data"]["status"];`,
+            python:     `r = requests.get(\n    f"https://api.symedu.in/api/v1/developer/sessions/{room_id}/",\n    headers={"X-API-Key": "sym_live_your_key_here"},\n    timeout=30,\n)\nr.raise_for_status()\ninterview = r.json()["data"]\nprint(interview["status"], interview["progress"]["answered"], "answered")`,
+            javascript: `const res = await fetch(\n  \`https://api.symedu.in/api/v1/developer/sessions/\${roomId}/\`,\n  { headers: { "X-API-Key": "sym_live_your_key_here" } }\n);\nif (!res.ok) throw new Error(await res.text());\nconst { data } = await res.json();\nconsole.log(data.status, data.progress.answered, "answered");`,
+            php:        `$res = $client->get("https://api.symedu.in/api/v1/developer/sessions/{$roomId}/", [\n    "headers" => ["X-API-Key" => "sym_live_your_key_here"]\n]);\n$interview = json_decode($res->getBody(), true)["data"];\necho $interview["status"];`,
+          }} />
+          <JSONBlock label="200 OK, during an interview" obj={{
+            status: "success",
+            data: {
+              room_id: "e4a1f923-c2b4-4d91-a7f3-8b0e2d1c9a56",
+              status: "IN_PROGRESS",
+              ended_by: null,
+              progress: { current_question: 3, answered: 2, total_questions: 5 },
+              set_id: "3f4a1b2c-...",
+              set_name: "Frontend Engineer Interview",
+              candidate_name: "Alice Smith",
+              candidate_email: "alice@company.com",
+              candidate_metadata: { job_id: "SWE-042" },
+              room_url: "https://www.symedu.in/interview-room/e4a1f923-...",
+              analysis_status: "PENDING",
+              overall_score: null,
+              verdict: null,
+              created_at: "2026-04-25T09:00:00+00:00",
+              expires_at: "2026-04-28T09:00:00+00:00",
+              started_at: "2026-04-25T10:12:04+00:00",
+              completed_at: null,
+              duration_seconds: null,
+              updated_at: "2026-04-25T10:17:31+00:00",
+              conduct: { level: "CLEAR", times_left_page: 0 }
+            }
+          }} />
+          <h3>What the fields mean</h3>
+          <div className="card flush">
+            <table className="tbl params stackable">
+              <thead><tr><th>Field</th><th>Values</th><th>What it means</th></tr></thead>
+              <tbody>
+                <Param name="status" type="string" desc="PENDING: not started. IN_PROGRESS: happening now. COMPLETED: over. EXPIRED: the link ran out before the candidate started" />
+                <Param name="ended_by" type="string or null" desc="candidate: they reached the end. leaves: they left the page too often. abandoned: they stopped partway and never came back" />
+                <Param name="progress" type="object" desc="current_question counts from 1 and is null when nobody is being interviewed. answered leaves out questions that were skipped or left empty" />
+                <Param name="analysis_status" type="string" desc="PENDING: waiting. PROCESSING: being scored. DONE: results are ready. FAILED: run the analysis again" />
+                <Param name="duration_seconds" type="integer or null" desc="Time from start to end" />
+                <Param name="updated_at" type="datetime" desc="When the interview last changed" />
+              </tbody>
+            </table>
+          </div>
+          <p>An interview counts as abandoned 75 minutes after the candidate’s last question. What they had already said is still scored.</p>
+        </Section>
+
+        {/* === List === */}
+        <Section id="list" title="List interviews">
+          <p>
+            See where all your interviews stand, newest first. Each entry has the same fields as above, without <code className="ic-code">conduct</code>.
+            To keep your own records current, remember the newest <code className="ic-code">updated_at</code> you’ve seen and ask only for what changed after it.
+          </p>
+          <div className="card flush ends">
+            <EndpointRow method="GET" path="/api/v1/developer/sessions/" desc="Status and progress of all your interviews" />
+          </div>
+          <h3>Filters</h3>
+          <div className="card flush">
+            <table className="tbl params stackable">
+              <thead><tr><th>Field</th><th>Type</th><th>What it does</th></tr></thead>
+              <tbody>
+                <Param name="status" type="string" desc="Only PENDING, IN_PROGRESS, COMPLETED or EXPIRED" />
+                <Param name="set_id" type="uuid" desc="Only interviews that use this question set" />
+                <Param name="candidate_email" type="string" desc="Only this candidate" />
+                <Param name="updated_after" type="datetime" desc="Only interviews that changed after this time, such as 2026-04-25T10:00:00Z" />
+                <Param name="limit" type="integer" desc="How many to return (default 50, max 200)" />
+                <Param name="offset" type="integer" desc="How many to skip, for the next page" />
+              </tbody>
+            </table>
+          </div>
+          <CodeBlock code={{
+            curl:       `curl "https://api.symedu.in/api/v1/developer/sessions/?status=IN_PROGRESS&limit=50" \\\n  -H "X-API-Key: sym_live_your_key_here"`,
+            python:     `r = requests.get(\n    "https://api.symedu.in/api/v1/developer/sessions/",\n    headers={"X-API-Key": "sym_live_your_key_here"},\n    params={"updated_after": last_seen, "limit": 200},\n    timeout=30,\n)\nr.raise_for_status()\nfor interview in r.json()["data"]:\n    print(interview["room_id"], interview["status"])`,
+            javascript: `const query = new URLSearchParams({ updated_after: lastSeen, limit: "200" });\nconst res = await fetch(\n  \`https://api.symedu.in/api/v1/developer/sessions/?\${query}\`,\n  { headers: { "X-API-Key": "sym_live_your_key_here" } }\n);\nif (!res.ok) throw new Error(await res.text());\nconst { count, data } = await res.json();`,
+            php:        `$res = $client->get("https://api.symedu.in/api/v1/developer/sessions/", [\n    "headers" => ["X-API-Key" => "sym_live_your_key_here"],\n    "query"   => ["updated_after" => $lastSeen, "limit" => 200]\n]);\n$interviews = json_decode($res->getBody(), true)["data"];`,
+          }} />
+          <JSONBlock label="200 OK" obj={{
+            status: "success",
+            count: 128,
+            limit: 50,
+            offset: 0,
+            data: [{
+              room_id: "e4a1f923-...",
+              status: "IN_PROGRESS",
+              progress: { current_question: 3, answered: 2, total_questions: 5 },
+              candidate_email: "alice@company.com",
+              candidate_metadata: { job_id: "SWE-042" },
+              updated_at: "2026-04-25T10:17:31+00:00"
+            }]
           }} />
         </Section>
 
@@ -577,18 +668,151 @@ final controller = WebViewController(
         {/* === Webhooks === */}
         <Section id="webhooks" title="Webhooks">
           <p>
-            When a <code className="ic-code">webhook_url</code> is provided at session creation, SYM POSTs the full analysis to it when ready.
-            Payloads are signed with HMAC-SHA256 using your webhook secret — always verify the signature before trusting the payload.
+            A webhook tells your server the moment something happens, so you don’t have to keep asking. It’s optional. When an interview ends
+            we send <code className="ic-code">interview.ended</code>, and your platform decides what to do next.
           </p>
-          <Note tone="gold">Check the <code className="ic-code">X-SYM-Signature</code> header with a constant-time comparison, as these examples do. A plain comparison can leak the signature.</Note>
-          <CodeBlock code={{
-            python: `import hmac, hashlib\nfrom flask import Flask, request, abort\n\napp = Flask(__name__)\nSECRET = "your_webhook_secret_here"\n\n@app.route("/hooks/sym", methods=["POST"])\ndef sym_webhook():\n    sig = request.headers.get("X-SYM-Signature", "")\n    expected = "sha256=" + hmac.new(\n        SECRET.encode(), request.data, hashlib.sha256\n    ).hexdigest()\n    if not hmac.compare_digest(sig, expected):\n        abort(400, "Invalid signature")\n    payload = request.json\n    print(payload["verdict"], payload["overall_score"])\n    return "", 200`,
-            javascript: `import crypto from "crypto";\nimport express from "express";\n\nconst app = express();\nconst SECRET = "your_webhook_secret_here";\n\napp.post("/hooks/sym", express.raw({ type: "application/json" }), (req, res) => {\n  const sig = req.headers["x-sym-signature"] ?? "";\n  const expected = "sha256=" + crypto\n    .createHmac("sha256", SECRET)\n    .update(req.body)\n    .digest("hex");\n  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected)))\n    return res.sendStatus(400);\n  const { verdict, overall_score } = JSON.parse(req.body);\n  console.log(verdict, overall_score);\n  res.sendStatus(200);\n});`,
-            php: `<?php\n$secret  = "your_webhook_secret_here";\n$payload = file_get_contents("php://input");\n$sig     = $_SERVER["HTTP_X_SYM_SIGNATURE"] ?? "";\n$expected = "sha256=" . hash_hmac("sha256", $payload, $secret);\nif (!hash_equals($expected, $sig)) {\n    http_response_code(400);\n    exit("Invalid signature");\n}\n$data = json_decode($payload, true);\nerror_log($data["verdict"]);\nhttp_response_code(200);`,
-            curl: `# Webhook payload example\ncurl -X POST https://your-app.com/hooks/sym \\\n  -H "Content-Type: application/json" \\\n  -H "X-SYM-Signature: sha256=<hmac>" \\\n  -H "X-SYM-Event: interview.completed" \\\n  -d '{"event":"interview.completed","verdict":"HIRE","overall_score":82}'`,
+          <h3>Choose what to receive</h3>
+          <p>
+            Save an address and pick events for a key under <Link className="link" to="/api-keys">API keys</Link>. Every new interview made with that key uses them.
+            To choose for one interview, send <code className="ic-code">webhook_url</code> and <code className="ic-code">webhook_events</code> when you create it.
+            An empty list sends nothing. Interviews that already exist keep what they were created with.
+          </p>
+          <div className="card flush">
+            <table className="tbl params stackable">
+              <thead><tr><th>Event</th><th>Also included</th><th>When we send it</th></tr></thead>
+              <tbody>
+                <Param name="interview.started" type="–" desc="The candidate has begun" />
+                <Param name="interview.ended" type="conduct" desc="As soon as the interview is over: finished, ended for leaving the page, or abandoned. ended_by says which. The score comes later" />
+                <Param name="interview.completed" type="analysis, conduct" desc="The results are ready, usually within a minute of the end" />
+                <Param name="interview.analysis_failed" type="–" desc="The answers couldn’t be scored. They are saved, so you can run the analysis again" />
+                <Param name="interview.expired" type="–" desc="The link ran out before the candidate started" />
+                <Param name="progress_report.ready" type="report, its IDs" desc="A progress report you asked for is written. It arrives in progress_report, with report_id and batch_id" />
+              </tbody>
+            </table>
+          </div>
+          <Note>If you give an address and never choose events, you get <code className="ic-code">interview.completed</code> and <code className="ic-code">progress_report.ready</code>, as before.</Note>
+          <h3>What we send</h3>
+          <p>
+            A POST request with a JSON body. Interview events carry the same fields as <Link className="link" to="#status">Track an interview</Link>,
+            so <code className="ic-code">candidate_metadata</code> brings back your own IDs.
+          </p>
+          <JSONBlock label="interview.ended" obj={{
+            id: "0b6f6a52-6f0e-4b7c-9a43-6a1f0d7f3c11",
+            event: "interview.ended",
+            sent_at: "2026-04-25T10:24:09+00:00",
+            room_id: "e4a1f923-c2b4-4d91-a7f3-8b0e2d1c9a56",
+            status: "COMPLETED",
+            ended_by: "candidate",
+            progress: { current_question: null, answered: 5, total_questions: 5 },
+            candidate_name: "Alice Smith",
+            candidate_email: "alice@company.com",
+            candidate_metadata: { job_id: "SWE-042" },
+            analysis_status: "PENDING",
+            overall_score: null,
+            verdict: null,
+            started_at: "2026-04-25T10:12:04+00:00",
+            completed_at: "2026-04-25T10:24:09+00:00",
+            duration_seconds: 725,
+            conduct: { level: "CLEAR", times_left_page: 0 }
           }} />
-        </Section>
+          <div className="card flush">
+            <table className="tbl params stackable">
+              <thead><tr><th>Header</th><th>Value</th><th>What it’s for</th></tr></thead>
+              <tbody>
+                <Param name="X-SYM-Event" type="string" desc="The event’s name, such as interview.ended" />
+                <Param name="X-SYM-Delivery" type="uuid" desc="The event’s id. It stays the same when we try again" />
+                <Param name="X-SYM-Signature" type="string" desc="sha256= and then the HMAC-SHA256 of the exact body, in hex, made with your webhook secret" />
+              </tbody>
+            </table>
+          </div>
+          <h3>Receive it</h3>
+          <Note tone="gold">Check <code className="ic-code">X-SYM-Signature</code> before you trust an event, and compare it in constant time as these examples do. Use the body exactly as it arrived.</Note>
+          <CodeBlock code={{
+            python: `import hashlib, hmac
+from flask import Flask, abort, request
 
+app = Flask(__name__)
+SECRET = "your_webhook_secret_here"
+
+@app.post("/hooks/sym")
+def sym_webhook():
+    expected = "sha256=" + hmac.new(
+        SECRET.encode(), request.get_data(), hashlib.sha256
+    ).hexdigest()
+    if not hmac.compare_digest(request.headers.get("X-SYM-Signature", ""), expected):
+        abort(400)
+
+    event = request.get_json()
+    if already_handled(event["id"]):      # the same event can arrive twice
+        return "", 200
+
+    if event["event"] == "interview.ended":
+        mark_finished(event["room_id"], event["ended_by"])
+    elif event["event"] == "interview.completed":
+        save_result(event["room_id"], event["overall_score"], event["verdict"])
+    return "", 200                        # accept events you don't use, too`,
+            javascript: `import crypto from "crypto";
+import express from "express";
+
+const app = express();
+const SECRET = "your_webhook_secret_here";
+
+app.post("/hooks/sym", express.raw({ type: "application/json" }), async (req, res) => {
+  const sent = Buffer.from(req.get("X-SYM-Signature") ?? "");
+  const expected = Buffer.from(
+    "sha256=" + crypto.createHmac("sha256", SECRET).update(req.body).digest("hex")
+  );
+  if (sent.length !== expected.length || !crypto.timingSafeEqual(sent, expected))
+    return res.sendStatus(400);
+
+  const event = JSON.parse(req.body);
+  if (await alreadyHandled(event.id)) return res.sendStatus(200); // can arrive twice
+
+  if (event.event === "interview.ended") {
+    await markFinished(event.room_id, event.ended_by);
+  } else if (event.event === "interview.completed") {
+    await saveResult(event.room_id, event.overall_score, event.verdict);
+  }
+  res.sendStatus(200); // accept events you don't use, too
+});`,
+            php: `<?php
+$secret   = "your_webhook_secret_here";
+$payload  = file_get_contents("php://input");
+$expected = "sha256=" . hash_hmac("sha256", $payload, $secret);
+if (!hash_equals($expected, $_SERVER["HTTP_X_SYM_SIGNATURE"] ?? "")) {
+    http_response_code(400);
+    exit;
+}
+
+$event = json_decode($payload, true);
+if (!already_handled($event["id"])) {     // the same event can arrive twice
+    if ($event["event"] === "interview.ended") {
+        mark_finished($event["room_id"], $event["ended_by"]);
+    } elseif ($event["event"] === "interview.completed") {
+        save_result($event["room_id"], $event["overall_score"], $event["verdict"]);
+    }
+}
+http_response_code(200);                  // accept events you don't use, too`,
+            curl: `# Try your own server with a signed event
+BODY='{"id":"test-1","event":"interview.ended","room_id":"e4a1f923","ended_by":"candidate"}'
+SIGNATURE=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "your_webhook_secret_here" | sed 's/^.* //')
+
+curl -X POST https://your-app.com/hooks/sym \\
+  -H "Content-Type: application/json" \\
+  -H "X-SYM-Event: interview.ended" \\
+  -H "X-SYM-Signature: sha256=$SIGNATURE" \\
+  -d "$BODY"`,
+          }} />
+          <h3>If your server doesn’t answer</h3>
+          <p>
+            Reply with any 2xx status within 10 seconds, and do slow work afterwards. Otherwise we try again after 30 seconds, 2 minutes, 10 minutes, 1 hour,
+            6 hours and 16 hours, then stop. A 307 or 308 redirect is followed; other redirects count as a failure. The address must be reachable from the internet.
+          </p>
+          <p>
+            An event can arrive twice or out of order. Use <code className="ic-code">id</code> to ignore repeats. Each interview’s page in this portal shows what we sent in the
+            last 30 days and lets you send it again. If you can’t afford to miss a change, also check <Link className="link" to="#list">List interviews</Link> now and then.
+          </p>
+        </Section>
         {/* === Portal === */}
         <Section id="portal" title="Portal API">
           <p>
@@ -602,6 +826,9 @@ final controller = WebViewController(
               <EndpointRow method="PUT"  path="/api/v1/dev-portal/sets/{id}/questions/" desc="Replace all questions in a set" />
               <EndpointRow method="GET"  path="/api/v1/dev-portal/api-keys/" desc="List API keys" />
               <EndpointRow method="POST" path="/api/v1/dev-portal/api-keys/" desc="Create an API key" />
+              <EndpointRow method="PATCH" path="/api/v1/dev-portal/api-keys/{id}/" desc="Rename a key, turn it on or off, or set its webhook_url and webhook_events" />
+              <EndpointRow method="POST" path="/api/v1/dev-portal/api-keys/{id}/test-webhook/" desc="Send a webhook.test event now and see the answer" />
+              <EndpointRow method="POST" path="/api/v1/dev-portal/webhook-deliveries/{id}/resend/" desc="Send an event again" />
               <EndpointRow method="GET"  path="/api/v1/dev-portal/sessions/" desc="List sessions (filterable by status, set)" />
               <EndpointRow method="GET"  path="/api/v1/dev-portal/sessions/{room_id}/" desc="Full session detail with analysis" />
               <EndpointRow method="POST" path="/api/v1/dev-portal/sessions/{room_id}/run-analysis/" desc="Run / regenerate analysis (JWT). Body regenerate: true when analysis already DONE" />
@@ -621,7 +848,7 @@ final controller = WebViewController(
               <thead><tr><th>Code</th><th>Name</th><th>What it means</th></tr></thead>
               <tbody>
                 {[
-                  ['400', 'Bad Request',      'Missing or invalid fields'],
+                  ['400', 'Bad Request',      'Missing or invalid fields. errors names each one'],
                   ['401', 'Unauthorized',     'Invalid or missing X-API-Key'],
                   ['404', 'Not Found',        'Session or set not owned by you'],
                   ['409', 'Conflict',         'Session already completed or started'],

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { apiKeyApi, errorText } from '../services/api';
 import { setSandboxKey } from '../services/sandboxKey';
 import { CodeBlock } from '../components/Code';
+import { WebhookSettings, eventLabel } from '../components/webhooks';
 import { CopyLine, Empty, Icon, LoadError, Note, PageHead, Skeleton, Spinner, Status, day, dayTime, useAsk } from '../components/ui';
 
 interface APIKey {
@@ -10,6 +11,7 @@ interface APIKey {
   is_active: boolean; requests_per_minute: number;
   requests_today: number; requests_this_month: number;
   last_used_at: string | null; created_at: string;
+  webhook_url: string | null; webhook_events: string[];
 }
 interface NewKey { key: string; webhook_secret: string; label: string }
 
@@ -89,6 +91,7 @@ const APIKeys: React.FC = () => {
   const [busy, setBusy] = useState('');
   const [creating, setCreating] = useState(false);
   const [made, setMade] = useState<NewKey | null>(null);
+  const [hooking, setHooking] = useState('');
 
   const load = useCallback(() => {
     setError('');
@@ -146,6 +149,16 @@ const APIKeys: React.FC = () => {
                     <div><dt>Last used</dt><dd>{k.last_used_at ? dayTime(k.last_used_at) : 'Never'}</dd></div>
                     <div><dt>Created</dt><dd>{day(k.created_at)}</dd></div>
                   </dl>
+                  <div className="hook">
+                    <div>
+                      <p className="fine">Webhook</p>
+                      {k.webhook_url
+                        ? <><p><code>{k.webhook_url}</code></p><p className="fine">{k.webhook_events.map(eventLabel).join(', ')}</p></>
+                        : <p>Not set up. We can tell your server when an interview ends.</p>}
+                    </div>
+                    {hooking !== k.id && <button type="button" className="btn line small" onClick={() => setHooking(k.id)}>{k.webhook_url ? 'Change or test' : 'Set up'}</button>}
+                    {hooking === k.id && <WebhookSettings hook={k} onSaved={load} onClose={() => setHooking('')} />}
+                  </div>
                 </article>
               ))}
             </section>

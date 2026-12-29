@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { errorText, sessionApi } from '../services/api';
 import CoachReport from '../components/CoachReport';
+import { Deliveries, type Delivery } from '../components/webhooks';
 import { CopyLine, Icon, LoadError, Meter, Note, PageHead, Skeleton, Spinner, Status, dayTime, minutes, oneDecimal, plural, scoreTone, sentence, statusLabel, useAsk } from '../components/ui';
 
 interface Answer {
@@ -17,7 +18,8 @@ interface Session {
   room_id: string; set_name: string; candidate_name: string; candidate_email: string;
   candidate_metadata: Record<string, unknown> | null; status: string; room_url: string;
   expires_at: string; started_at: string | null; completed_at: string | null;
-  webhook_url: string | null; overall_score: number | null; verdict: string | null;
+  webhook_url: string | null; webhook_events: string[]; webhook_deliveries: Delivery[];
+  progress: { current_question: number | null; answered: number; total_questions: number }; overall_score: number | null; verdict: string | null;
   analysis_status: string; analysis: Record<string, any> | null; answers: Answer[]; created_at: string; conduct?: Conduct | null;
   progress_report_latest?: { report_id: string; batch_id: string; status: string; generated_at: string | null } | null;
 }
@@ -125,11 +127,12 @@ const SessionDetail: React.FC = () => {
   const analysing = session?.status === 'COMPLETED' && working(session.analysis_status);
   const reporting = working(session?.progress_report_latest?.status);
   const live = session?.status === 'IN_PROGRESS';
+  const sending = !!session?.webhook_deliveries.some((d) => d.next_attempt_at && Date.parse(d.next_attempt_at) < Date.now() + 180_000);
   useEffect(() => {
-    if (!analysing && !reporting && !live) return;
+    if (!analysing && !reporting && !live && !sending) return;
     const timer = window.setInterval(() => { refresh().catch(() => {}); }, live ? 15000 : 6000);
     return () => window.clearInterval(timer);
-  }, [analysing, reporting, live, refresh]);
+  }, [analysing, reporting, live, sending, refresh]);
 
   const back = <Link to="/sessions" className="back"><Icon name="arrow-left" /> Interviews</Link>;
   if (loadError) return <div className="page">{back}<LoadError message={loadError} onRetry={load} /></div>;
@@ -197,14 +200,13 @@ const SessionDetail: React.FC = () => {
               <div><dt>{s.completed_at ? 'Completed' : open ? 'Link works until' : 'Link expired'}</dt><dd>{dayTime(s.completed_at ?? s.expires_at)}</dd></div>
               <div><dt>Time taken</dt><dd>{took !== null ? minutes(took) : '–'}</dd></div>
               <div><dt>Analysis</dt><dd>{s.status === 'COMPLETED' ? statusLabel(s.analysis_status, 'work') : 'Starts when the interview ends'}</dd></div>
-              {s.webhook_url && <div style={{ gridColumn: '1 / -1' }}><dt>Results are sent to</dt><dd>{s.webhook_url}</dd></div>}
               {details.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{typeof value === 'object' ? JSON.stringify(value) : String(value)}</dd></div>)}
             </dl>
             {open && <div className="fld" style={{ marginTop: 14 }}><span>Candidate’s link</span><CopyLine text={s.room_url} what="candidate’s link"><a className="quiet" href={s.room_url} target="_blank" rel="noopener noreferrer" aria-label="Open link in a new tab"><Icon name="arrow-up-right" /></a></CopyLine></div>}
           </section>
         </div>
 
-        {live && <Note>{s.candidate_name} is being interviewed now. This page updates by itself.</Note>}
+        {live && <Note>{s.candidate_name} is being interviewed now{s.progress.current_question && `, on question ${s.progress.current_question} of ${s.progress.total_questions}`}. This page updates by itself.</Note>}
         {s.status === 'COMPLETED' && s.analysis_status === 'PROCESSING' && <Note><span className="row"><Spinner /> We’re analysing the answers. This usually takes 10–30 seconds.</span></Note>}
         {s.status === 'COMPLETED' && (s.analysis_status === 'PENDING' || s.analysis_status === 'FAILED') && (
           <section className="card card-h" style={{ marginBottom: 0 }}>
@@ -276,6 +278,7 @@ const SessionDetail: React.FC = () => {
             {report && <CoachReport report={report} />}
           </section>
         )}
+        {s.webhook_url && <Deliveries url={s.webhook_url} events={s.webhook_events} deliveries={s.webhook_deliveries} onChange={refresh} />}
       </div>
     </div>
   );

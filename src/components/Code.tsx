@@ -8,7 +8,7 @@ const STRING = '"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'';
 const APP = `(?<c>\\/\\/[^\\n]*)|(?<s>${STRING})|(?<k>\\b(?:class|object|override|fun|func|private|val|var|let|const|final|if|else|return|import|from|export|await|async|true|false|null|nil|in|self|this)\\b)|(?<n>\\b\\d+\\b)|(?<p>[A-Za-z_]+(?=\\())`;
 const RULES: Record<Lang, string> = {
   kotlin: APP, swift: APP, reactnative: APP, flutter: APP,
-  curl: `(?<c>(?<=^|\\n)#[^\\n]*)|(?<s>${STRING})|(?<k>\\b(?:curl|POST|GET|PUT|PATCH|DELETE)\\b)|(?<p>(?<=\\s)-{1,2}[A-Za-z]+)`,
+  curl: `(?<c>^#[^\\n]*)|(?<s>${STRING})|(?<k>\\b(?:curl|POST|GET|PUT|PATCH|DELETE)\\b)|(?<p>\\B-{1,2}[A-Za-z]+)`,
   python: `(?<c>#[^\\n]*)|(?<s>f?(?:${STRING}))|(?<k>\\b(?:import|from|def|return|if|else|while|for|in|True|False|None|not|break)\\b)|(?<n>\\b\\d+(?:\\.\\d+)?\\b)|(?<p>[A-Za-z_]+(?=\\())`,
   javascript: `(?<c>\\/\\/[^\\n]*)|(?<s>${STRING}|\`[^\`]*\`)|(?<k>\\b(?:const|let|async|await|return|import|from|if|else|while|for|of|new|throw|true|false)\\b)|(?<n>\\b\\d+\\b)|(?<p>[A-Za-z_]+(?=\\())`,
   php: `(?<c>(?:#|\\/\\/)[^\\n]*)|(?<s>${STRING})|(?<k><\\?php|\\b(?:echo|exit|if|fn|return|true|false)\\b)|(?<p>\\$[A-Za-z_]+)|(?<n>\\b\\d+\\b)`,
@@ -19,7 +19,7 @@ const RULES: Record<Lang, string> = {
 export const Highlight: React.FC<{ code: string; lang: Lang }> = ({ code, lang }) => {
   const out: React.ReactNode[] = [];
   let at = 0;
-  for (const match of code.matchAll(new RegExp(RULES[lang], 'g'))) {
+  for (const match of code.matchAll(new RegExp(RULES[lang], 'gm'))) {
     if (match.index > at) out.push(code.slice(at, match.index));
     const kind = Object.entries(match.groups ?? {}).find(([, text]) => text !== undefined)?.[0];
     out.push(<span key={match.index} className={`t-${kind}`}>{match[0]}</span>);
