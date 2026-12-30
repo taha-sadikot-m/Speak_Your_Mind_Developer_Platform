@@ -593,8 +593,9 @@ if (!res.ok) throw new Error(await res.text());`,
         {/* === In an app === */}
         <Section id="in-app" title="Show it in your app">
           <p>
-            Candidates answer by speaking, so the page needs the microphone. In a normal browser it asks for this itself. Inside your own app
+            Interviews are held in English. Each question is read aloud and candidates answer by speaking, so the page needs the microphone. In a normal browser it asks for this itself. Inside your own app
             (a WebView), <strong>your app has to pass the permission on</strong>. Without that, candidates see “This app isn’t sharing its microphone” and can only type.
+            The samples also let the page play sound by itself, which phones block in apps unless you allow it.
           </p>
           <Note>
             <strong>The simplest way:</strong> open the <code className="ic-code">room_url</code> in a Chrome Custom Tab on Android or SFSafariViewController on iPhone.
@@ -702,8 +703,20 @@ export function InterviewScreen({ roomUrl }) {
 // Android: add RECORD_AUDIO and MODIFY_AUDIO_SETTINGS to AndroidManifest.xml
 // iPhone: add NSMicrophoneUsageDescription to Info.plist, and turn on
 // PERMISSION_MICROPHONE in the Podfile (see permission_handler)
+import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
+import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
-final controller = WebViewController(
+// iPhone: let the page read its questions aloud
+final params = WebViewPlatform.instance is WebKitWebViewPlatform
+    ? WebKitWebViewControllerCreationParams(
+        allowsInlineMediaPlayback: true,
+        mediaTypesRequiringUserAction: const <PlaybackMediaTypes>{},
+      )
+    : const PlatformWebViewControllerCreationParams();
+
+final controller = WebViewController.fromPlatformCreationParams(
+  params,
   onPermissionRequest: (request) async {
     final mic = await Permission.microphone.request();
     if (mic.isGranted) {
@@ -715,6 +728,12 @@ final controller = WebViewController(
 )
   ..setJavaScriptMode(JavaScriptMode.unrestricted)
   ..loadRequest(Uri.parse(roomUrl));
+
+// Android: the same
+final platform = controller.platform;
+if (platform is AndroidWebViewController) {
+  platform.setMediaPlaybackRequiresUserGesture(false);
+}
 
 // Then show it with: WebViewWidget(controller: controller)`,
           }} />
@@ -730,65 +749,68 @@ final controller = WebViewController(
             The interview page always shows its status in its own address. An app that holds the page can read it there and knows when to close it.
             When the interview ends the page loads once more, so apps that only notice page loads see it too.
           </p>
-          <div className="addr"><code>https://www.symedu.in/interview-room/e4a1f923-…<wbr />?room_id=e4a1f923-…<wbr />&amp;<b>status=COMPLETED</b><wbr />&amp;ended_by=candidate<wbr />&amp;at=1777112649<wbr />&amp;signature=5f1c…</code></div>
+          <div className="addr"><code>https://www.symedu.in/interview-room/e4a1f923-…<wbr />?room_id=e4a1f923-…<wbr />&amp;<b>status/COMPLETED</b></code></div>
+          <p>
+            It ends with <code className="ic-code">status/PENDING</code>, <code className="ic-code">status/IN_PROGRESS</code>,{' '}
+            <code className="ic-code">status/COMPLETED</code> or <code className="ic-code">status/EXPIRED</code>. If someone edits it, the page puts it right.
+          </p>
+          <h3>Send the candidate back to you</h3>
+          <p>
+            Give a <code className="ic-code">return_url</code> when you create the interview, or save one for a key under <Link className="link" to="/api-keys">API keys</Link>.
+            When the interview ends, the candidate sees a short thank-you and goes to that address, with these five fields added. Your own fields are kept.
+          </p>
+          <div className="addr"><code>https://your-site.com/interview-done<wbr />?room_id=e4a1f923-…<wbr />&amp;<b>status=COMPLETED</b><wbr />&amp;ended_by=candidate<wbr />&amp;at=1777112649<wbr />&amp;signature=5f1c…</code></div>
           <div className="card flush">
             <table className="tbl params stackable">
               <thead><tr><th>Field</th><th>Type</th><th>What it means</th></tr></thead>
               <tbody>
                 <Param name="room_id" type="uuid" desc="The interview" />
-                <Param name="status" type="string" desc="PENDING, IN_PROGRESS, COMPLETED or EXPIRED, as in Track an interview" />
-                <Param name="ended_by" type="string" desc="candidate, leaves or abandoned. Empty until the interview ends, and for expired links" />
+                <Param name="status" type="string" desc="COMPLETED or EXPIRED" />
+                <Param name="ended_by" type="string" desc="candidate, leaves or abandoned. Empty for expired links" />
                 <Param name="at" type="integer" desc="When it reached this status, in seconds since 1970" />
                 <Param name="signature" type="string" desc="Proves that we wrote the values above" />
               </tbody>
             </table>
           </div>
-          <h3>Send the candidate back to you</h3>
-          <p>
-            Give a <code className="ic-code">return_url</code> when you create the interview, or save one for a key under <Link className="link" to="/api-keys">API keys</Link>.
-            When the interview ends, the candidate sees a short thank-you and goes to that address, with the same five fields added. Your own fields are kept.
-          </p>
           <Note><strong>If you open the interview in a browser, use this.</strong> A website can’t read the address of another tab, but it can read the address of its own page when the candidate returns. The same goes for an app that uses a Chrome Custom Tab or SFSafariViewController: give an <code className="ic-code">https://</code> <code className="ic-code">return_url</code> that opens your app (an App Link or Universal Link).</Note>
           <h3>Notice the end in your app</h3>
           <CodeBlock code={{
             kotlin: `// The address changes while the interview runs, and the page loads again when it ends
 webView.webViewClient = object : WebViewClient() {
     override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
-        when (Uri.parse(url).getQueryParameter("status")) {
-            "COMPLETED", "EXPIRED" -> interviewIsOver(url) // send url to your server to check it
+        if (url.endsWith("status/COMPLETED") || url.endsWith("status/EXPIRED")) {
+            interviewIsOver() // ask your server for the result
         }
     }
 }`,
             swift: `// Keep a reference to the observation for as long as the web view is on screen
 observation = webView.observe(\\.url, options: [.new]) { [weak self] webView, _ in
-    guard let url = webView.url,
-          let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
-          let status = items.first(where: { $0.name == "status" })?.value,
-          ["COMPLETED", "EXPIRED"].contains(status) else { return }
-    self?.interviewIsOver(url) // send url to your server to check it
+    guard let url = webView.url?.absoluteString,
+          url.hasSuffix("status/COMPLETED") || url.hasSuffix("status/EXPIRED") else { return }
+    self?.interviewIsOver() // ask your server for the result
 }`,
             reactnative: `<WebView
   source={{ uri: roomUrl }}
   onNavigationStateChange={({ url }) => {
-    if (/[?&]status=(COMPLETED|EXPIRED)(&|$)/.test(url)) {
-      interviewIsOver(url); // send url to your server to check it
+    if (/status\\/(COMPLETED|EXPIRED)$/.test(url)) {
+      interviewIsOver(); // ask your server for the result
     }
   }}
   // ...and the microphone settings from "Show it in your app"
 />`,
             flutter: `controller.setNavigationDelegate(NavigationDelegate(
   onUrlChange: (change) {
-    final status = Uri.tryParse(change.url ?? '')?.queryParameters['status'];
-    if (status == 'COMPLETED' || status == 'EXPIRED') {
-      interviewIsOver(change.url!); // send the address to your server to check it
+    final url = change.url ?? '';
+    if (url.endsWith('status/COMPLETED') || url.endsWith('status/EXPIRED')) {
+      interviewIsOver(); // ask your server for the result
     }
   },
 ));`,
           }} />
           <h3>Check that it’s real</h3>
-          <Note tone="gold">Anyone can type an address. Use it to move your screens along, but before you record a result, check the signature on your server or ask for the status there. Never put your webhook secret in an app.</Note>
+          <Note tone="gold">Anyone can type an address. Use it to move your screens along, but before you record a result, ask for the status from your server, wait for the webhook, or check the signature on your <code className="ic-code">return_url</code>. Never put your API key or webhook secret in an app.</Note>
           <p>
-            Join the first four fields with full stops, then compare the HMAC-SHA256 made with your webhook secret. A changed address never matches.
+            To check a <code className="ic-code">return_url</code>, join the first four fields with full stops, then compare the HMAC-SHA256 made with your webhook secret. A changed address never matches.
           </p>
           <CodeBlock code={{
             python: `import hashlib, hmac
